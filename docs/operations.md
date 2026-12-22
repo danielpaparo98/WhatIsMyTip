@@ -98,6 +98,35 @@ leagues).  The nightly 04:30 AWST cron flows through the proxy.
 
 > **Known gap (Phase 5.2 follow-up):** the admin `daily-sync` trigger does not exercise the rugby-league section yet (it predates the shared `run_daily_sync` service).  Wiring it through the shared service is a candidate follow-up — it touches `app/api/admin.py`, which was out of scope for the expansion's ops subtask.
 
+## Error monitoring (GlitchTip)
+
+Since 2026-12-22 the backend reports errors and cron-job failures to the
+self-hosted GlitchTip instance at **https://errors.whatismytip.com**
+(Sentry-protocol compatible, dedicated `glitchtip-monitoring` droplet).
+Full runbook: [`docs/glitchtip-setup.md`](glitchtip-setup.md). The
+operational contract:
+
+- **Errors** — unhandled exceptions, 5xx responses, and ERROR-level log
+  records (e.g. `BaseJob` job failures) become issues in the
+  `whatismytip-backend` project. Rate-limit rejections and
+  `/health` + `/metrics` traffic are filtered out.
+- **Cron liveness** — the six sub-weekly jobs (`daily-sync`,
+  `match-completion`, `tip-generation`, `supplementary-sync`,
+  `league-sync`, `odds-sync`) POST a GlitchTip Heartbeat monitor on each
+  successful run (`GLITCHTIP_HEARTBEAT_URLS`). A monitor showing **Down**
+  means that job has not completed within its interval — check the
+  backend logs / `job_executions` table, then the monitor's Checks tab.
+- **Weekly jobs** (`historic-refresh`, `model-retrain`) have no heartbeat
+  monitors (GlitchTip's interval cap is 86400s); a failed weekly run
+  surfaces as an error issue instead.
+- **Alerts** — both projects carry alert rules (1 event / 15 min +
+  uptime failures). Until SMTP is configured on the GlitchTip droplet,
+  notifications do not deliver anywhere — wire SMTP or a webhook recipient
+  (see the runbook's Alerting section) before relying on paging.
+- **Triage** — open the dashboard, filter project `whatismytip-backend`,
+  correlate the issue's timestamp with `job_executions` /
+  `X-Request-ID` log lines.
+
 ## Current cross-links
 
 | Topic | Reference |
@@ -106,6 +135,8 @@ leagues).  The nightly 04:30 AWST cron flows through the proxy.
 | Health check contract | [`docs/api.md`](api.md#health-check) |
 | Auth + rate-limit model | [`docs/security-model.md`](security-model.md) |
 | Manual job trigger via admin API | [`docs/api.md`](api.md#admin) |
+| Error monitoring + cron heartbeats | [`docs/glitchtip-setup.md`](glitchtip-setup.md) |
+| Web analytics (Umami) | [`docs/umami-setup.md`](umami-setup.md) |
 | Deploy script (`deploy.sh`) | [`docs/deployment.md`](deployment.md#step-6-deploy-the-backend) |
 | Database migrations on prod | [`docs/migrations.md`](docs/migrations.md) |
 | Deployment troubleshooting | [`docs/deployment.md`](deployment.md#troubleshooting) |
