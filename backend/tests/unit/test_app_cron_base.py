@@ -14,14 +14,11 @@ from __future__ import annotations
 import asyncio
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from app.cron.base import BaseJob, retry_with_backoff
-
 
 # ---------------------------------------------------------------------------
 # retry_with_backoff
@@ -433,6 +430,89 @@ class TestBaseJobExecute:
         assert update_call.kwargs["status"] == "failed"
         # Lock released
         lock_crud.release_lock.assert_awaited_once()
+
+
+# ---------------------------------------------------------------------------
+# BaseJob.execute — GlitchTip heartbeat reporting
+# ---------------------------------------------------------------------------
+
+
+class TestBaseJobHeartbeat:
+    """GlitchTip Heartbeat monitors: a successful run POSTs the monitor
+    endpoint; failures and lock-skips must NOT (a missed beat is exactly
+    how GlitchTip detects a dead cron).  Reporting is best-effort — a
+    heartbeat failure must never fail the job.
+    """
+
+    @pytest.mark.asyncio
+    async def test_success_sends_heartbeat(self, monkeypatch):
+        session = AsyncMock()
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+        _patch_crud_on_session_module(monkeypatch, lock_acquired=True)
+
+        heartbeat = AsyncMock(return_value=True)
+        monkeypatch.setattr("app.cron.base.send_job_heartbeat", heartbeat)
+
+        job = _StubJob(_make_session_factory(session), alerting=MagicMock())
+        result = await job.execute()
+
+        assert result == {"ok": True}
+        heartbeat.assert_awaited_once_with("test-job")
+
+    @pytest.mark.asyncio
+    async def test_failure_skips_heartbeat(self, monkeypatch):
+        session = AsyncMock()
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+        _patch_crud_on_session_module(monkeypatch, lock_acquired=True)
+
+        heartbeat = AsyncMock(return_value=True)
+        monkeypatch.setattr("app.cron.base.send_job_heartbeat", heartbeat)
+
+        job = _StubJob(
+            _make_session_factory(session),
+            alerting=MagicMock(),
+            run_error=ConnectionError("transient failure"),
+        )
+        with pytest.raises(RuntimeError):
+            await job.execute()
+
+        heartbeat.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_lock_held_skips_heartbeat(self, monkeypatch):
+        """A lock-skip means this instance did not run the job — pinging
+        would mask a dead cron on the instance that holds the lock."""
+        session = AsyncMock()
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+        _patch_crud_on_session_module(monkeypatch, lock_acquired=False)
+
+        heartbeat = AsyncMock(return_value=True)
+        monkeypatch.setattr("app.cron.base.send_job_heartbeat", heartbeat)
+
+        job = _StubJob(_make_session_factory(session), alerting=MagicMock())
+        result = await job.execute()
+
+        assert result.get("skipped") is True
+        heartbeat.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_heartbeat_error_does_not_break_job(self, monkeypatch):
+        session = AsyncMock()
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+        _patch_crud_on_session_module(monkeypatch, lock_acquired=True)
+
+        heartbeat = AsyncMock(side_effect=RuntimeError("network down"))
+        monkeypatch.setattr("app.cron.base.send_job_heartbeat", heartbeat)
+
+        job = _StubJob(_make_session_factory(session), alerting=MagicMock())
+        result = await job.execute()
+
+        assert result == {"ok": True}
+        heartbeat.assert_awaited_once_with("test-job")
 
 
 # ---------------------------------------------------------------------------

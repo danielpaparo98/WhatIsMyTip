@@ -36,9 +36,18 @@ from app.core.middleware import (
 )
 from app.core.rate_limit import get_limiter
 from packages.shared.config import settings
+from packages.shared.monitoring import init_glitchtip
 
 # Module-level logger reused by exception handlers
 logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# GlitchTip error monitoring — initialise BEFORE the app is constructed so
+# instrumentation covers every route from the first request.  No-ops (logs
+# info, returns False) when GLITCHTIP_DSN is unset (dev/CI default).
+# ---------------------------------------------------------------------------
+
+init_glitchtip()
 
 
 # ---------------------------------------------------------------------------
@@ -56,7 +65,7 @@ app = FastAPI(
 )
 
 # ---------------------------------------------------------------------------
-# CORS — must be added FIRST so it handles preflight before our
+# CORS â€” must be added FIRST so it handles preflight before our
 # custom middleware short-circuits on size limits, etc.
 #
 # The dev origins (localhost:3000, 127.0.0.1:3000) come from settings
@@ -70,7 +79,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
-    max_age=600,  # 10 min preflight cache (BACKEND-FAAS-CODE-REVIEW §3.4)
+    max_age=600,  # 10 min preflight cache (BACKEND-FAAS-CODE-REVIEW Â§3.4)
 )
 
 # ---------------------------------------------------------------------------
@@ -90,7 +99,7 @@ app.add_middleware(RequestIDMiddleware)  # outermost
 # ---------------------------------------------------------------------------
 
 app.state.limiter = get_limiter()
-# H2: slowapi enforces default_limits ONLY via this middleware � without
+# H2: slowapi enforces default_limits ONLY via this middleware — without
 # it every GET endpoint (incl. new events/sports routes) was unthrottled.
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -165,17 +174,17 @@ async def unhandled_exception_handler(
 # Phase 1
 app.include_router(health_router, tags=["health"])
 
-# Phase 2 — ported from the FaaS handlers; URL paths and response
+# Phase 2 â€” ported from the FaaS handlers; URL paths and response
 # field names are preserved 1:1 so the frontend and existing clients
 # don't change.
-from app.api.games import router as games_router
-from app.api.tips import router as tips_router
-from app.api.backtest import router as backtest_router
 from app.api.admin import router as admin_router
+from app.api.backtest import router as backtest_router
+from app.api.games import router as games_router
 from app.api.sports import router as sports_router
 from app.api.teams import router as teams_router
+from app.api.tips import router as tips_router
 
-# NOTE — DigitalOcean App Platform ingress path-prefix routing trims the
+# NOTE â€” DigitalOcean App Platform ingress path-prefix routing trims the
 # matched prefix before the request reaches this service: a public
 # ``GET /api/games`` is forwarded here as ``GET /games`` (the platform
 # exposes no ``preserve_path_prefix``/``rewrite`` for this app, so the
@@ -184,8 +193,8 @@ from app.api.teams import router as teams_router
 # while also serving local ``uvicorn main:app`` (no trimming ingress)
 # and the test harness unchanged, every router is mounted TWICE:
 #
-#   * ``/api/<name>`` — the documented, public path (kept in OpenAPI).
-#   * ``/<name>``     — the trimmed path the production ingress forwards,
+#   * ``/api/<name>`` â€” the documented, public path (kept in OpenAPI).
+#   * ``/<name>``     â€” the trimmed path the production ingress forwards,
 #                       mounted with ``include_in_schema=False`` so it is
 #                       functional but hidden from the docs (avoids
 #                       duplicate operationIds).  See ``.do/app.yaml``.
@@ -198,11 +207,11 @@ app.include_router(backtest_router, prefix="/backtest", tags=["backtest"], inclu
 app.include_router(admin_router, prefix="/api/admin", tags=["admin"])
 app.include_router(admin_router, prefix="/admin", tags=["admin"], include_in_schema=False)
 
-# P4-1 — multi-sport discovery surface (ADR 0001)
+# P4-1 â€” multi-sport discovery surface (ADR 0001)
 app.include_router(sports_router, prefix="/api/sports", tags=["sports"])
 app.include_router(sports_router, prefix="/sports", tags=["sports"], include_in_schema=False)
 
-# Read-side cutover increment (ADR 0001) — event-scoped public reads off
+# Read-side cutover increment (ADR 0001) â€” event-scoped public reads off
 # the 0010 events tables.  ADDITIVE: legacy /api/games routes stay
 # untouched during the deprecation window.
 app.include_router(events_router, prefix="/api/events", tags=["events"])

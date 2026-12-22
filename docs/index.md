@@ -7,6 +7,8 @@ Landing page for the [`docs/`](../README.md) directory. Start here.
 | Doc | Purpose |
 |-----|---------|
 | [`operations.md`](operations.md) | Production ops: cron schedule, health checks, log queries, alert routing, on-call runbook |
+| [`glitchtip-setup.md`](glitchtip-setup.md) | Self-hosted GlitchTip error monitoring + cron heartbeats (errors.whatismytip.com): droplet layout, SDK wiring, alerting, troubleshooting |
+| [`umami-setup.md`](umami-setup.md) | Self-hosted Umami web analytics (analytics.whatismytip.com): domain wiring, event vocabulary, funnels, troubleshooting |
 | [`security-model.md`](security-model.md) | Auth + rate-limit model, `X-API-Key` flow, request-size and security headers, secret handling |
 | [`api.md`](api.md) | Full HTTP API reference — routes, request/response shapes, error codes, integration examples |
 | [`backend.md`](backend.md) | FastAPI backend architecture: routers, cron jobs, DB layer, caching, ML models, heuristics |
