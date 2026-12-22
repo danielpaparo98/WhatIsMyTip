@@ -37,6 +37,7 @@ All three hosts resolve to the same droplet and serve ingest + dashboard.
 | Stack | `/opt/glitchtip/` — docker compose: `postgres` (18), `glitchtip` (image `glitchtip/glitchtip:7.0.0`, web + worker), `caddy` (2-alpine) |
 | Reverse proxy | Caddyfile site block `errors.howsthespot.com, errors.resumeroo.com, errors.whatismytip.com` → `reverse_proxy glitchtip:8000` (backup: `Caddyfile.bak-20261222-wimt`) |
 | DNS | `errors` A record in the `whatismytip.com` DO zone → 209.38.86.201 (added 2026-12-22, mirrors the `analytics.whatismytip.com` pattern on the shared Umami droplet) |
+| ALLOWED_HOSTS | `errors.whatismytip.com` added to the `glitchtip` service's `ALLOWED_HOSTS` in `docker-compose.yml` (backup `docker-compose.yml.bak-20261222-wimt`) — a new vhost 400s without it |
 | SSH | fleet key `umami-vm-key` (DO key 60769287); private key lives at `ResumeRoo/.secrets/umami_vm_key` in the local repos checkout |
 | Health | `curl -fsS https://errors.whatismytip.com/_health/` → `ok` |
 | Instance ops | `cd /opt/glitchtip && docker compose ps` / `logs -f glitchtip` — compose service is named **`glitchtip`** (not `web`) |
@@ -182,6 +183,7 @@ Useful endpoints (all under `/api/0/`, org `whatismytip`):
 | Monitor shows Down but jobs run | beats not configured (`GLITCHTIP_HEARTBEAT_URLS` missing/unset on the service) | set the var on the App Platform service, redeploy |
 | Monitor shows Down, env var IS set | job failing before the success beat (or droplet egress broken) | check `job_executions` / backend logs — a failed run never beats by design |
 | Weekly jobs "missing" monitors | by design — interval cap | covered by error issues + alert rules; see heartbeats section |
-| `errors.whatismytip.com` unreachable | DNS record or Caddy site block missing | A record → 209.38.86.201 in the DO zone; site block in `/opt/glitchtip/Caddyfile`, then `docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile` |
+| `errors.whatismytip.com` unreachable / TLS handshake fails | DNS record, Caddy site block, or cert missing | A record → 209.38.86.201 in the DO zone; site block in `/opt/glitchtip/Caddyfile`; then `docker compose restart caddy` (a plain `caddy reload` did NOT pick up the new name — the restart forces cert issuance) |
+| vhost serves but 400s | Django `ALLOWED_HOSTS` missing the host | add to the `glitchtip` service env in `/opt/glitchtip/docker-compose.yml`, `docker compose up -d` |
 | 422 creating a team | `slug` missing | teams require both `name` and `slug` |
 | Partial monitor PUT → 500 | API limitation | full-body PUT or delete + recreate with `project` set |
