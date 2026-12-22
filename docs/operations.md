@@ -101,9 +101,11 @@ leagues).  The nightly 04:30 AWST cron flows through the proxy.
 ## Error monitoring (GlitchTip)
 
 Since 2026-12-22 the backend reports errors and cron-job failures to the
-self-hosted GlitchTip instance at **https://errors.whatismytip.com**
-(Sentry-protocol compatible, dedicated `glitchtip-monitoring` droplet).
-Full runbook: [`docs/glitchtip-setup.md`](glitchtip-setup.md). The
+operator's **shared self-hosted GlitchTip** instance (the droplet serving
+`errors.resumeroo.com` / `errors.howsthespot.com`), reached for this
+project as **https://errors.whatismytip.com** (Sentry-protocol
+compatible; org `whatismytip`). Full runbook:
+[`docs/glitchtip-setup.md`](glitchtip-setup.md). The
 operational contract:
 
 - **Errors** — unhandled exceptions, 5xx responses, and ERROR-level log

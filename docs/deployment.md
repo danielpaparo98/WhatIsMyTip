@@ -268,7 +268,7 @@ curl https://whatismytip.com/health
 | `NUXT_PUBLIC_API_BASE` | `https://whatismytip.com` |
 | `NUXT_PUBLIC_UMAMI_HOST` | `https://analytics.whatismytip.com` — self-hosted Umami (see `docs/umami-setup.md`) |
 | `NUXT_PUBLIC_UMAMI_WEBSITE_ID` | The `whatismytip.com` website entry's ID in that instance |
-| `NUXT_PUBLIC_SENTRY_DSN` | `https://…@errors.whatismytip.com/2` — self-hosted GlitchTip, `whatismytip-frontend` project (see `docs/glitchtip-setup.md`) |
+| `NUXT_PUBLIC_SENTRY_DSN` | `https://…@errors.howsthespot.com/8` — shared self-hosted GlitchTip, `whatismytip-frontend` project (see `docs/glitchtip-setup.md`) |
 | `NUXT_PUBLIC_SITE_URL` | `https://whatismytip.com` |
 
 ### Step 4: Deploy
