@@ -197,6 +197,13 @@ services:
   - key: FORWARDED_ALLOW_IPS
     scope: RUN_AND_BUILD_TIME
     value: 10.0.0.0/8
+  - key: GLITCHTIP_DSN
+    scope: RUN_AND_BUILD_TIME
+    type: SECRET
+    value: EV_REDACTED_SEE_HEADER
+  - key: GLITCHTIP_HEARTBEAT_URLS
+    scope: RUN_AND_BUILD_TIME
+    value: EV_REDACTED_SEE_HEADER
   - key: NUXT_PUBLIC_API_BASE
     scope: RUN_AND_BUILD_TIME
     value: https://whatismytip.com
@@ -246,6 +253,9 @@ static_sites:
   - key: NUXT_PUBLIC_UMAMI_WEBSITE_ID
     scope: BUILD_TIME
     value: f9498b93-2df4-404b-903a-307de0874edf
+  - key: NUXT_PUBLIC_SENTRY_DSN
+    scope: BUILD_TIME
+    value: EV_REDACTED_SEE_HEADER
   - key: NUXT_PUBLIC_BUY_ME_A_COFFEE_URL
     scope: BUILD_TIME
   - key: NODE_ENV
