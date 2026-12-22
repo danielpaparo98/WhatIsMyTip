@@ -28,7 +28,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2024-04-03',
   devtools: { enabled: process.env.NODE_ENV !== 'production' },
 
-  modules: ['@nuxtjs/tailwindcss'],
+  modules: ['@nuxtjs/tailwindcss', '@sentry/nuxt/module'],
 
   app: {
     head: {
@@ -135,6 +135,13 @@ export default defineNuxtConfig({
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:8000',
       umamiHost: process.env.NUXT_PUBLIC_UMAMI_HOST || '',
       umamiWebsiteId: process.env.NUXT_PUBLIC_UMAMI_WEBSITE_ID || '',
+      // GlitchTip client error tracking (self-hosted, Sentry-compatible).
+      // The DSN is a public value by design (it ships in the bundle — the
+      // same as the Umami website ID).  Empty string = SDK stays inert
+      // (dev/branch-preview default).  Consumed by sentry.client.config.ts.
+      sentry: {
+        dsn: process.env.NUXT_PUBLIC_SENTRY_DSN || '',
+      },
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://whatismytip.com',
       buyMeACoffeeUrl: process.env.NUXT_PUBLIC_BUY_ME_A_COFFEE_URL || '',
     }

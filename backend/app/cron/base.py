@@ -34,6 +34,7 @@ from packages.shared.exceptions import (
     retry_with_backoff,  # noqa: F401
 )
 from packages.shared.logger import generate_execution_id, get_logger
+from packages.shared.monitoring import send_job_heartbeat
 
 logger = get_logger(__name__)
 
@@ -273,6 +274,21 @@ class BaseJob(ABC):
             logger.exception(
                 "job %s failed to finalise execution / release lock", self.name
             )
+
+        # ----- 4. GlitchTip heartbeat (success only) -----
+        #
+        # GlitchTip Heartbeat monitors detect dead crons by the ABSENCE of
+        # beats: a successful run pings the job's monitor endpoint, while
+        # failures and lock-skips stay silent (a skip must never mask a
+        # dead scheduler elsewhere).  Best-effort — never fails the job.
+        # Weekly jobs (historic-refresh, model-retrain) have no monitor:
+        # GlitchTip caps heartbeat intervals at 86400s, so their failures
+        # are covered by error issues + alert rules instead.
+        if status == "completed":
+            try:
+                await send_job_heartbeat(self.name)
+            except Exception:  # noqa: BLE001
+                logger.exception("job %s heartbeat reporting failed", self.name)
 
         if status == "failed":
             raise RuntimeError(f"job {self.name!r} failed: {error_message}")

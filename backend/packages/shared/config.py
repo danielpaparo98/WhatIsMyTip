@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional, Union
+from typing import Dict, List, Optional, Union
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -226,7 +226,6 @@ class Settings(BaseSettings):
     # Alerting Configuration
     alert_enabled: bool = False
     alert_webhook_url: Optional[str] = None
-
     # Site rebuild webhook (SSG freshness): when set, TipGenerationJob
     # POSTs to this URL after a successful tip-generation run so the
     # statically-generated frontend rebuilds with fresh tips (e.g. a
@@ -242,6 +241,23 @@ class Settings(BaseSettings):
     site_rebuild_do_token: Optional[str] = None
     alert_email_recipients: Union[str, List[str]] = []
     alert_timeout_seconds: int = 10  # webhook timeout
+
+    # --- GlitchTip Monitoring (error tracking + cron heartbeats) -----------
+    # Self-hosted GlitchTip (Sentry-protocol compatible) at
+    # https://errors.whatismytip.com — see docs/glitchtip-setup.md.
+    # GLITCHTIP_DSN: the backend project's DSN; empty = monitoring off
+    # (dev/CI default). The SDK is errors-only: no tracing, no sessions.
+    glitchtip_dsn: str = ""
+    # GLITCHTIP_HEARTBEAT_URLS: JSON object mapping cron job names to their
+    # GlitchTip Heartbeat monitor endpoint URLs. Jobs report a beat on
+    # SUCCESS only (see app/cron/base.py); a missed beat flags a dead cron.
+    # Weekly jobs (historic-refresh, model-retrain) are deliberately absent
+    # — GlitchTip caps heartbeat intervals at 86400s (daily), so their
+    # failures are covered by error issues + alert rules instead.
+    glitchtip_heartbeat_urls: Union[str, Dict[str, str]] = ""
+    # Parsed view of ``glitchtip_heartbeat_urls`` (invalid JSON degrades to
+    # an empty map — monitoring config must never crash the boot).
+    heartbeat_url_map: Dict[str, str] = {}
 
     @field_validator("alert_email_recipients", mode="before")
     @classmethod
@@ -302,6 +318,40 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             return [origin.strip() for origin in v.split(",") if origin.strip()]
         return [str(origin).strip() for origin in v if str(origin).strip()]
+
+    @model_validator(mode="after")
+    def _parse_heartbeat_urls(self) -> "Settings":
+        """Parse ``GLITCHTIP_HEARTBEAT_URLS`` into ``heartbeat_url_map``.
+
+        Accepts a JSON object string (env var) or an already-parsed dict.
+        Empty/invalid input degrades to an empty map — monitoring config
+        must never crash the boot.
+        """
+        raw = self.glitchtip_heartbeat_urls
+        if isinstance(raw, str):
+            raw = raw.strip()
+            if not raw:
+                self.glitchtip_heartbeat_urls = {}
+                self.heartbeat_url_map = {}
+                return self
+            import json
+
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                self.glitchtip_heartbeat_urls = {}
+                self.heartbeat_url_map = {}
+                return self
+        else:
+            parsed = raw
+
+        if not isinstance(parsed, dict):
+            parsed = {}
+
+        map_ = {str(k): v for k, v in parsed.items() if isinstance(v, str)}
+        self.glitchtip_heartbeat_urls = map_
+        self.heartbeat_url_map = map_
+        return self
 
     @model_validator(mode="after")
     def _validate_production_config(self) -> "Settings":

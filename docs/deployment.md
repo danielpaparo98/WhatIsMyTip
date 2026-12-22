@@ -266,8 +266,9 @@ curl https://whatismytip.com/health
 | Variable | Value |
 |----------|-------|
 | `NUXT_PUBLIC_API_BASE` | `https://whatismytip.com` |
-| `NUXT_PUBLIC_UMAMI_HOST` | (optional) Umami host for analytics |
-| `NUXT_PUBLIC_UMAMI_WEBSITE_ID` | (optional) Umami website ID |
+| `NUXT_PUBLIC_UMAMI_HOST` | `https://analytics.whatismytip.com` — self-hosted Umami (see `docs/umami-setup.md`) |
+| `NUXT_PUBLIC_UMAMI_WEBSITE_ID` | The `whatismytip.com` website entry's ID in that instance |
+| `NUXT_PUBLIC_SENTRY_DSN` | `https://…@errors.howsthespot.com/8` — shared self-hosted GlitchTip, `whatismytip-frontend` project (see `docs/glitchtip-setup.md`) |
 | `NUXT_PUBLIC_SITE_URL` | `https://whatismytip.com` |
 
 ### Step 4: Deploy
@@ -340,6 +341,15 @@ OPENROUTER_MODEL=deepseek/deepseek-v4-flash
 ---
 
 ## Monitoring and Logging
+
+### Error monitoring (GlitchTip)
+
+The backend reports errors and cron-job failures to the self-hosted
+GlitchTip instance at https://errors.whatismytip.com (Sentry-protocol
+compatible; `GLITCHTIP_DSN` on the service). The six sub-weekly cron jobs
+also POST GlitchTip Heartbeat monitors on success (`GLITCHTIP_HEARTBEAT_URLS`),
+so a dead cron pages via the project's uptime alert rule. Full runbook:
+[`docs/glitchtip-setup.md`](glitchtip-setup.md).
 
 ### App Platform Logs
 

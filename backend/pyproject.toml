@@ -26,6 +26,10 @@ dependencies = [
     # external input.
     "defusedxml>=0.7.1",
     "apscheduler>=3.11.2",
+    # GlitchTip error monitoring (Sentry-protocol compatible, self-hosted).
+    # SDK 3.x has no [fastapi] extra — FastApiIntegration auto-enables when
+    # FastAPI is importable.  See packages/shared/monitoring.py.
+    "sentry-sdk>=3.1.0",
     # Runtime DB tooling.  ``scripts/migrate_and_seed.py`` (run by the
     # ``init-data`` compose service) imports ``alembic`` and uses
     # ``psycopg2`` to talk to Postgres, so these need to be installed in
