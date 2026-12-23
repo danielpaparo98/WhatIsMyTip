@@ -181,7 +181,10 @@ class SupplementaryDataSyncService:
     async def _sync_weather(self) -> int:
         from ..weather.client import WeatherClient
 
-        now = datetime.now(timezone.utc)
+        # games.date is a naive TIMESTAMP WITHOUT TIME ZONE column (venue-
+        # local by project tz policy) — aware datetimes here make asyncpg
+        # raise DataError (offset-naive vs offset-aware). See GlitchTip #402.
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         horizon = now + timedelta(days=_WEATHER_LOOKAHEAD_DAYS)
 
         result = await self.db.execute(

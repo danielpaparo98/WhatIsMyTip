@@ -240,3 +240,39 @@ class TestWeatherSync:
 
         assert stats["weather_stored"] == 0
         assert weather.calls == 0
+
+    @pytest.mark.asyncio
+    async def test_weather_window_binds_naive_datetimes(self):
+        """Regression (GlitchTip #402): ``games.date`` is a naive
+        TIMESTAMP WITHOUT TIME ZONE column — the lookahead window
+        bounds must be naive too, or asyncpg refuses to encode them
+        (DataError: can't subtract offset-naive and offset-aware)."""
+
+        class _CaptureSession(_FakeSession):
+            async def execute(self, stmt, params=None):
+                self.executed.append((stmt, params))
+                result = MagicMock()
+                result.scalars.return_value.all.return_value = []
+                return result
+
+        service = SupplementaryDataSyncService(
+            _CaptureSession(),
+            footywire_client=_FakeFootyWire([]),
+            weather_client=None,
+        )
+
+        await service.sync()
+
+        # The empty injury feed returns early, so the first executed
+        # statement is the upcoming-games select in _sync_weather.
+        stmt = service.db.executed[0][0]
+        datetimes = [
+            value
+            for value in stmt.compile().params.values()
+            if isinstance(value, datetime)
+        ]
+
+        assert datetimes, "expected the weather window bounds as bind params"
+        assert all(
+            dt.tzinfo is None for dt in datetimes
+        ), "games.date is timezone-naive — window bounds must be naive"
