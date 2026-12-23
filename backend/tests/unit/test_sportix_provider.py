@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
 
 import pytest
 
@@ -39,6 +38,10 @@ class TestSportixGeneralization:
         assert isinstance(WaflProvider(), SportixProvider)
         assert WaflProvider().source == "sportix-wafl"
         assert WaflProvider().competition_name == "League"
+        # The WAFL/WAFLW tenant publishes BOTH competitions under the
+        # display name "League" — WaflProvider pins the distinguishing
+        # slug so crest metadata never crosses competitions.
+        assert WaflProvider().competition_slug == "league"
 
     def test_custom_competition_and_source(self):
         async def fake_fetch(path, params=None):
@@ -88,6 +91,127 @@ class TestSportixGeneralization:
         assert headers["Authorization"] == "Bearer k-test"
         assert headers["tenant-id"] == "t-test"
         assert "WhatIsMyTip" in headers["User-Agent"]
+
+
+class TestCompetitionSlugResolution:
+    """GlitchTip issue 401: the live tenant publishes WAFL and WAFLW as
+    TWO competitions both named "League" (slugs `league` / `waflw`) —
+    name-only matching raised `Competition 'WAFLW' not found` for every
+    waflw sync, and would have resolved the WRONG id had the config been
+    renamed to "League" (first name match wins).  Identity is the slug
+    when configured; the display name stays the legacy fallback."""
+
+    _FULL = {
+        "season": {"id": "s-2026", "name": "2026", "slug": "2026"},
+        "competitions": [
+            {
+                "id": "comp-wafl",
+                "name": "League",
+                "slug": "league",
+                "matches": [
+                    {
+                        "id": "m-wafl-1",
+                        "slug": "league-peel-thunder-v-east-fremantle-round-1-2026",
+                        "start_datetime": "2026-04-03T05:10:00.000000Z",
+                        "venue": {"name": "Lane Group Stadium"},
+                        "round": {"slug": "round-1"},
+                        "home": {"id": "club-wafl-1", "name": "Peel Thunder"},
+                        "away": {"id": "club-wafl-2", "name": "East Fremantle"},
+                        "completed": True,
+                        "bye": False,
+                    }
+                ],
+            },
+            {
+                "id": "comp-waflw",
+                "name": "League",
+                "slug": "waflw",
+                "matches": [
+                    {
+                        "id": "m-waflw-1",
+                        "slug": "waflw-east-perth-v-subiaco-round-1-2026",
+                        "start_datetime": "2026-03-28T05:05:00.000000Z",
+                        "venue": {"name": "Leederville Oval"},
+                        "round": {"slug": "round-1"},
+                        "home": {"id": "club-waflw-1", "name": "East Perth"},
+                        "away": {"id": "club-waflw-2", "name": "Subiaco"},
+                        "completed": True,
+                        "bye": False,
+                    }
+                ],
+            },
+        ],
+    }
+
+    def _discovery(self):
+        """Live-shaped season_slug payload: it carries every competition
+        WITH its matches (crest collection reads the discovery call
+        directly — observed live 2026-12-23)."""
+        return {
+            "season": {"id": "s-2026", "name": "2026", "slug": "2026"},
+            "competitions": [
+                {
+                    "id": c["id"],
+                    "name": c["name"],
+                    "slug": c["slug"],
+                    "matches": c["matches"],
+                }
+                for c in self._FULL["competitions"]
+            ],
+        }
+
+    def _provider(self, calls, *, competition_slug):
+        async def fake_fetch(path, params=None):
+            calls.append((path, params or {}))
+            if path == "seasons":
+                return _SEASONS
+            if path == "matches" and params and params.get("season_slug"):
+                return self._discovery()
+            if path.startswith("clubs/"):
+                club_id = path.split("/", 1)[1]
+                return {"id": club_id, "logo": f"clubs/{club_id}.png"}
+            return self._FULL
+
+        return SportixProvider(
+            source="sportix-waflw",
+            competition_name="League",
+            competition_slug=competition_slug,
+            fetch_json=fake_fetch,
+        )
+
+    def test_waflw_resolves_by_slug_and_syncs_its_own_fixtures(self):
+        calls = []
+        provider = self._provider(calls, competition_slug="waflw")
+
+        fixtures = _run(provider.get_fixtures(2026))
+
+        # Discovery picked the WAFLW competition id, NOT the first
+        # "League" entry (the WAFL seniors).
+        competition_call = next(
+            c for c in calls if c[0] == "matches" and "competition" in c[1]
+        )
+        assert competition_call[1]["competition"] == "comp-waflw"
+        # Same-name "League" fixtures from the WAFL are filtered out.
+        assert [f.external_id for f in fixtures] == ["m-waflw-1"]
+        assert fixtures[0].home_participant == "East Perth"
+        assert fixtures[0].away_participant == "Subiaco"
+
+    def test_team_metadata_scopes_to_the_slugged_competition(self):
+        calls = []
+        provider = self._provider(calls, competition_slug="waflw")
+
+        metadata = _run(provider.get_team_metadata(2026))
+
+        assert sorted(metadata) == ["East Perth", "Subiaco"]
+        club_calls = {p.split("/", 1)[1] for p, _ in calls if p.startswith("clubs/")}
+        assert club_calls == {"club-waflw-1", "club-waflw-2"}
+
+    def test_unknown_slug_raises_with_the_slug_named(self):
+        calls = []
+        provider = self._provider(calls, competition_slug="nope")
+
+        with pytest.raises(ValueError, match="'nope'"):
+            _run(provider.get_fixtures(2026))
 
 
 class TestSportixTeamMetadata:
