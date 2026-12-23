@@ -5,7 +5,17 @@ The official WAFL site is one tenant of this platform; other
 competitions on the same tenant (WAFLW, Colts, Reserves) — or other
 leagues' tenants — are constructor calls, not new code:
 
-    SportixProvider(source="sportix-waflw", competition_name="WAFLW")
+    SportixProvider(
+        source="sportix-waflw", competition_name="League", competition_slug="waflw"
+    )
+
+Competition identity: ``competition_slug`` when configured, else the
+``competition_name`` (legacy fallback).  The slug is the truth on
+shared tenants — the WAFL and WAFLW seasons BOTH publish the display
+name "League" and only the slug distinguishes them (GlitchTip issue
+401: name-only matching raised "Competition 'WAFLW' not found" for
+every waflw sync, and a "League" rename would have resolved the WAFL
+seniors' id instead).
 
 API shape (verified against the live WAFL tenant):
 
@@ -79,6 +89,7 @@ class SportixProvider:
         *,
         source: str,
         competition_name: str,
+        competition_slug: Optional[str] = None,
         season_name: Optional[str] = None,
         api_url: str = "https://api.sportix.cloud/public",
         api_key: Optional[str] = None,
@@ -87,6 +98,10 @@ class SportixProvider:
     ):
         self.source = source
         self.competition_name = competition_name
+        # Competition identity (see _competition_matches): the tenant's
+        # slug when configured — WAFL and WAFLW both publish the display
+        # name "League" on this tenant, so the name is NOT an identity.
+        self.competition_slug = competition_slug
         self._season_name = season_name
         self._api_url = api_url.rstrip("/")
         self._api_key = api_key or _default_api_key()
@@ -94,6 +109,17 @@ class SportixProvider:
         self._fetch_json = fetch_json or self._default_fetch
 
     # ------------------------------------------------------------------
+
+    def _competition_matches(self, competition: Dict[str, Any]) -> bool:
+        """Whether a payload competition entry is the configured one.
+
+        The tenant slug when configured (stable and unique per
+        tenant-season — WAFL and WAFLW BOTH publish name "League"), else
+        the display name (legacy callers and tests).
+        """
+        if self.competition_slug is not None:
+            return competition.get("slug") == self.competition_slug
+        return competition.get("name") == self.competition_name
 
     def _headers(self) -> Dict[str, str]:
         return {
@@ -154,7 +180,7 @@ class SportixProvider:
 
         fixtures: List[FixtureDTO] = []
         for competition in payload.get("competitions", []):
-            if competition.get("name") != self.competition_name:
+            if not self._competition_matches(competition):
                 continue
             for match in competition.get("matches", []):
                 if match.get("bye"):
@@ -191,7 +217,7 @@ class SportixProvider:
         payload = await self._fetch_json("matches", {"season_slug": str(season)})
         clubs: Dict[str, str] = {}  # club id → club name
         for competition in payload.get("competitions", []):
-            if competition.get("name") != self.competition_name:
+            if not self._competition_matches(competition):
                 continue
             for match in competition.get("matches", []):
                 for side in ("home", "away"):
@@ -231,10 +257,11 @@ class SportixProvider:
     async def _resolve_competition_id(self, season_slug: str) -> str:
         payload = await self._fetch_json("matches", {"season_slug": season_slug})
         for competition in payload.get("competitions", []):
-            if competition.get("name") == self.competition_name:
+            if self._competition_matches(competition):
                 return competition["id"]
+        wanted = self.competition_slug or self.competition_name
         raise ValueError(
-            f"Competition {self.competition_name!r} not found for season {season_slug}"
+            f"Competition {wanted!r} not found for season {season_slug}"
         )
 
     def _match_to_fixture(self, match: Dict[str, Any], season: int) -> FixtureDTO:
