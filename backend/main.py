@@ -101,7 +101,7 @@ app.add_middleware(RequestIDMiddleware)  # outermost
 app.state.limiter = get_limiter()
 # H2: slowapi enforces default_limits ONLY via this middleware — without
 # it every GET endpoint (incl. new events/sports routes) was unthrottled.
-from slowapi.middleware import SlowAPIMiddleware
+from slowapi.middleware import SlowAPIMiddleware  # noqa: E402 - after middleware setup
 
 app.add_middleware(SlowAPIMiddleware)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -177,12 +177,12 @@ app.include_router(health_router, tags=["health"])
 # Phase 2 â€” ported from the FaaS handlers; URL paths and response
 # field names are preserved 1:1 so the frontend and existing clients
 # don't change.
-from app.api.admin import router as admin_router
-from app.api.backtest import router as backtest_router
-from app.api.games import router as games_router
-from app.api.sports import router as sports_router
-from app.api.teams import router as teams_router
-from app.api.tips import router as tips_router
+from app.api.admin import router as admin_router  # noqa: E402 - after middleware setup
+from app.api.backtest import router as backtest_router  # noqa: E402 - after middleware setup
+from app.api.games import router as games_router  # noqa: E402 - after middleware setup
+from app.api.sports import router as sports_router  # noqa: E402 - after middleware setup
+from app.api.teams import router as teams_router  # noqa: E402 - after middleware setup
+from app.api.tips import router as tips_router  # noqa: E402 - after middleware setup
 
 # NOTE â€” DigitalOcean App Platform ingress path-prefix routing trims the
 # matched prefix before the request reaches this service: a public
