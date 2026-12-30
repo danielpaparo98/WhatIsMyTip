@@ -609,25 +609,18 @@ class TestAdminTriggerHistoricRefresh:
     """``POST /api/admin/historic-refresh/trigger`` — happy path (stubbed)."""
 
     def test_historic_refresh_trigger_returns_200(self, client):
-        """Happy path: 200 with ``{success, message, seasons_processed,
-        games_synced, tips_generated, errors, duration_seconds,
-        season_stats}`` shape.
+        """Happy path: 200 with the GF-OPS (2026-09-21) detached-task
+        contract — ``{success, status: "triggered", message, seasons,
+        round_id, regenerate_tips}``.  The refresh runs in the
+        background on its own session; operators poll
+        ``GET /api/admin/historic-refresh/progress`` for results, so
+        the response no longer carries ``seasons_processed``.
         """
-        fake_stats = {
-            "seasons_processed": 2,
-            "games_synced": 198,
-            "tips_generated": 1782,
-            "errors": [],
-            "duration_seconds": 42.5,
-            "season_stats": {
-                "2024": {"games_synced": 99, "tips_generated": 891},
-                "2025": {"games_synced": 99, "tips_generated": 891},
-            },
-        }
-
         with patch("app.api.admin.HistoricDataRefreshService") as mock_service_cls:
             mock_service = mock_service_cls.return_value
-            mock_service.refresh_from_string = AsyncMock(return_value=fake_stats)
+            mock_service.refresh_from_string = AsyncMock(
+                return_value={"seasons_processed": 2}
+            )
 
             resp = client.post(
                 "/api/admin/historic-refresh/trigger",
@@ -638,9 +631,8 @@ class TestAdminTriggerHistoricRefresh:
         assert resp.status_code == 200
         body = resp.json()
         assert body["success"] is True
-        assert body["seasons_processed"] == 2
-        assert body["games_synced"] == 198
-        assert body["tips_generated"] == 1782
-        assert body["errors"] == []
-        assert "season_stats" in body
-        assert "2024" in body["season_stats"]
+        assert body["status"] == "triggered"
+        assert "message" in body
+        assert "seasons" in body
+        assert "round_id" in body
+        assert "regenerate_tips" in body

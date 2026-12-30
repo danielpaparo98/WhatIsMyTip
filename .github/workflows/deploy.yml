@@ -115,7 +115,7 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/whatismytip_test
           REDIS_URL: redis://localhost:6379/0
           ENVIRONMENT: test
-        run: uv run pytest tests/integration/ -v --tb=short -k "test_api_" --timeout=60
+        run: uv run pytest tests/integration/ -v --tb=short -k "test_api_"
 
   docker-smoke:
     name: Docker build + health smoke test

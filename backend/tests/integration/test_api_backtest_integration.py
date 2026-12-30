@@ -50,7 +50,16 @@ class TestBacktestCompare:
     """``GET /api/backtest/compare?season=<year>`` — heuristic comparison."""
 
     def test_compare_heuristics_season_with_data(self, client):
-        """Returns per-heuristic stats + ``best_overall`` for a seeded season."""
+        """``compare`` enumerates exactly the current tip registry.
+
+        BT-1 decision 3: the registry is ``{boosted_tip, yolo,
+        weighted_tip}`` — ``best_bet`` no longer generates tips, so the
+        seeded ``best_bet`` tip is intentionally NOT enumerated here
+        (historical best_bet tips stay queryable via the tips API
+        allowlists).  With no registry-heuristic tips seeded, every
+        entry carries zero-valued metrics; the per-heuristic numbers
+        themselves are covered by the BacktestService unit tests.
+        """
         resp = client.get("/api/backtest/compare?season=2025")
         assert resp.status_code == 200
         body = resp.json()
@@ -59,17 +68,17 @@ class TestBacktestCompare:
         assert "best_overall" in body
 
         comparison = body["comparison"]
-        # Seed includes best_bet.
-        assert "best_bet" in comparison
-        best = comparison["best_bet"]
-        assert best["overall_accuracy"] == 1.0
-        assert best["total_profit"] == 10.0
-        assert best["total_tips"] == 1
+        assert set(comparison.keys()) == {"boosted_tip", "yolo", "weighted_tip"}
+        for stats in comparison.values():
+            assert stats["overall_accuracy"] == 0.0
+            assert stats["total_profit"] == 0.0
+            assert stats["total_tips"] == 0
 
-        # ``best_overall`` points at the highest-accuracy heuristic.
-        assert body["best_overall"]["heuristic"] == "best_bet"
-        assert body["best_overall"]["accuracy"] == 1.0
-        assert body["best_overall"]["profit"] == 10.0
+        # ``best_overall`` picks the highest-accuracy entry from within
+        # the registry set (all zeros here) — shape pinned.
+        assert body["best_overall"]["heuristic"] in comparison
+        assert body["best_overall"]["accuracy"] == 0.0
+        assert body["best_overall"]["profit"] == 0.0
 
     def test_compare_heuristics_empty_season_returns_zero_best(self, client):
         """A season with no backtest data returns zero-valued metrics.
