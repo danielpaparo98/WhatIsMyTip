@@ -3,10 +3,9 @@
 import json
 import logging
 import os
-import secrets
 import sys
 from datetime import datetime, timezone
-from typing import Optional, Tuple
+from typing import Tuple
 from urllib.parse import parse_qs
 
 from pydantic import BaseModel, ValidationError

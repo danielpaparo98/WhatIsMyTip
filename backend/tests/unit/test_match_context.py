@@ -16,7 +16,6 @@ from __future__ import annotations
 
 from packages.shared.openrouter.client import OpenRouterClient, _format_match_context
 
-
 GAME = {
     "home_team": "Lions",
     "away_team": "Swans",
@@ -55,8 +54,10 @@ class TestFormatMatchContext:
                 "home_team": "Lions",
                 "away_team": "Swans",
                 "form": {
-                    "home": {"games": 5, "wins": 4, "losses": 1, "streak": "WWWLW", "avg_margin": 12.0},
-                    "away": {"games": 5, "wins": 2, "losses": 3, "streak": "LWLWL", "avg_margin": -5.0},
+                    "home": {"games": 5, "wins": 4, "losses": 1,
+                             "streak": "WWWLW", "avg_margin": 12.0},
+                    "away": {"games": 5, "wins": 2, "losses": 3,
+                             "streak": "LWLWL", "avg_margin": -5.0},
                 },
             }
         )

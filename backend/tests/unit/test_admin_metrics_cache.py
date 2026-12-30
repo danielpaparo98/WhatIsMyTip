@@ -14,14 +14,14 @@ The cache is mocked via ``patch`` so no real Redis is required.
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.admin import ALLOWED_JOB_NAMES, router as admin_router
-
+from app.api.admin import ALLOWED_JOB_NAMES
+from app.api.admin import router as admin_router
 
 ADMIN_HEADERS = {"X-API-Key": "test-api-key"}
 

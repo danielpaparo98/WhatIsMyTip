@@ -27,7 +27,6 @@ import pytest
 
 from packages.shared.db import _normalize_async_url
 
-
 # ---------------------------------------------------------------------------
 # Pure-Python tests on the SSL context itself
 # ---------------------------------------------------------------------------

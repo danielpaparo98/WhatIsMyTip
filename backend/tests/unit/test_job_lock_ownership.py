@@ -14,13 +14,12 @@
 
 from __future__ import annotations
 
-import asyncio
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.cron.base import BaseJob, LOCK_TTL_BUFFER_SECONDS
+from app.cron.base import LOCK_TTL_BUFFER_SECONDS, BaseJob
 
 
 class _StubJob(BaseJob):

@@ -69,7 +69,11 @@ class TestAdminApiKeyDocumentation:
         # The value must be set (so local dev works out of the box)
         # and obviously a placeholder.
         assert key, "ADMIN_API_KEY must be set for the dev compose"
-        assert "change_me" in key.lower() or "dev_only" in key.lower() or "placeholder" in key.lower(), (
+        assert (
+            "change_me" in key.lower()
+            or "dev_only" in key.lower()
+            or "placeholder" in key.lower()
+        ), (
             f"SEC-LO-009: ADMIN_API_KEY default ({key!r}) does not read as "
             "an obvious placeholder.  Add 'change_me' (or similar) so a "
             "deployer can't mistake it for a real secret."
@@ -111,7 +115,6 @@ class TestNoProductionHardcodedSecrets:
 
         # We don't try to parse every env var; we just look for
         # suspicious patterns.  This is a static sanity check.
-        import re
 
         secret_keys = ("SECRET", "PASSWORD", "TOKEN", "KEY")
         for line in compose_text.splitlines():

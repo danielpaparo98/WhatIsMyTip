@@ -1,7 +1,5 @@
 """Tests for the SQLAlchemy engine pool settings (ME-005)."""
 
-import pytest
-
 
 def test_db_pool_settings_defaults():
     from packages.shared.config import Settings

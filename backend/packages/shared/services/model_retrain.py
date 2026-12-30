@@ -172,14 +172,14 @@ async def run_model_retrain(session: AsyncSession) -> Dict[str, object]:
     from sklearn.linear_model import LinearRegression
     from sklearn.metrics import mean_absolute_error, r2_score
 
-    X = np.array([features for features, _ in rows], dtype=float)
+    x = np.array([features for features, _ in rows], dtype=float)
     y = np.array([target for _, target in rows], dtype=float)
 
     # Fit + score.  LinearRegression is deterministic, so two fits on identical
     # data yield identical intercept/coefficients.
     model = LinearRegression()
-    model.fit(X, y)
-    preds = model.predict(X)
+    model.fit(x, y)
+    preds = model.predict(x)
     metrics: Dict[str, float] = {
         "r2": float(r2_score(y, preds)),
         "mae": float(mean_absolute_error(y, preds)),

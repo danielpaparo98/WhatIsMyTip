@@ -12,7 +12,6 @@ Covers:
 from __future__ import annotations
 
 import secrets
-import timeit
 
 import pytest
 from fastapi import FastAPI
@@ -20,7 +19,6 @@ from fastapi.testclient import TestClient
 
 from app.core.exceptions import BackendServiceError
 from packages.shared.config import settings
-
 
 # ---------------------------------------------------------------------------
 # Pure-function tests
@@ -176,9 +174,10 @@ class TestVerifyApiKey:
 @pytest.fixture
 def protected_app(monkeypatch):
     """A minimal FastAPI app exposing ``require_admin_key`` as a route guard."""
+    from fastapi.responses import JSONResponse
+
     from app.core.exceptions import BackendServiceError
     from app.core.security import require_admin_key
-    from fastapi.responses import JSONResponse
 
     monkeypatch.setattr(settings, "admin_api_key", "the-secret-key")
 

@@ -82,13 +82,12 @@ from sqlalchemy.pool import NullPool
 
 from packages.shared.models import (
     BacktestResult,
+    Game,
     GenerationProgress,
     JobExecution,
     ModelPrediction,
     Tip,
 )
-from packages.shared.models import Game
-
 
 # Mark every test in this directory with @pytest.mark.postgres so the
 # default unit-test run can filter it on machines without Podman.
@@ -122,7 +121,13 @@ def _podman_unavailable_reason() -> str | None:
 
 
 _SKIP_REASON = _podman_unavailable_reason()
-if _SKIP_REASON is not None:
+# CI-provided Postgres (the integration job's service container) wins over
+# the local Podman container.  Gated on the `CI` env var so a developer's
+# own exported DATABASE_URL can never redirect this suite (it TRUNCATEs!):
+# CI runners always set CI=true; local shells do not.
+_EXTERNAL_DB_URL = os.environ.get("DATABASE_URL", "").strip()
+_RUNNING_IN_CI = bool(os.environ.get("CI")) and bool(_EXTERNAL_DB_URL)
+if _SKIP_REASON is not None and not _RUNNING_IN_CI:
     pytest.skip(_SKIP_REASON, allow_module_level=True)
 
 
@@ -173,12 +178,22 @@ def _wait_for_postgres_ready(container_name: str, timeout: float) -> None:
 
 @pytest.fixture(scope="session")
 def pg_container() -> Iterator[str]:
-    """Spawn a one-shot ``postgres:16-alpine`` container, yield its URL.
+    """Yield the integration Postgres URL.
 
-    The container is destroyed on module exit.  Yields an asyncpg
-    connection URL of the form
-    ``postgresql+asyncpg://postgres:test@127.0.0.1:<port>/postgres``.
+    Two modes:
+
+    * **Podman (local dev)** — spawn a one-shot ``postgres:16-alpine``
+      container, destroy it on session exit.  Yields
+      ``postgresql+asyncpg://postgres:test@127.0.0.1:<port>/postgres``.
+    * **CI service** — when running under CI with a ``DATABASE_URL``
+      provided (the integration job's Postgres service), yield it
+      directly and touch no containers.
     """
+    external_url = os.environ.get("DATABASE_URL", "").strip()
+    if os.environ.get("CI") and external_url:
+        yield external_url
+        return
+
     name = _CONTAINER_PREFIX + uuid.uuid4().hex[:12]
     port = _free_port()
     user, password, db = "postgres", "test", "postgres"
@@ -457,8 +472,8 @@ def client(
 
     # Import here (not at module top) so the env-var setup above runs
     # before ``Settings()`` is constructed.
-    from main import app
     from app.core import db_deps
+    from main import app
 
     # Override the DB dependency to use our testcontainer session_factory.
     async def _override():

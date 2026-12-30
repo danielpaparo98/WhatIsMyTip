@@ -988,10 +988,10 @@ class TestRunLeagueRetrainPostgres:
         from packages.shared.models import ModelVersion
         from packages.shared.services.league_retrain import run_all_league_retrains
 
-        comp_a = await _seed_league_history(
+        await _seed_league_history(
             session_factory, competition_name="LR League A", n_rounds=20
         )
-        comp_b = await _seed_league_history(
+        await _seed_league_history(
             session_factory, competition_name="LR League B", n_rounds=20
         )
 

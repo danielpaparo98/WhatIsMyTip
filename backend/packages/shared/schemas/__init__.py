@@ -10,12 +10,6 @@ from .games import (
     ModelPrediction,
     WeatherResponse,
 )
-from .sports import (
-    CompetitionResponse,
-    SeasonResponse,
-    SportResponse,
-    SportsListResponse,
-)
 from .match_analysis import MatchAnalysisResponse
 from .match_report import (
     GrandFinalReport,
@@ -28,6 +22,18 @@ from .match_report import (
     SeasonStory,
     TeamPlayers,
     TeamStory,
+)
+from .sports import (
+    CompetitionResponse as CompetitionResponse,
+)
+from .sports import (
+    SeasonResponse as SeasonResponse,
+)
+from .sports import (
+    SportResponse as SportResponse,
+)
+from .sports import (
+    SportsListResponse as SportsListResponse,
 )
 from .tips import TipCreate, TipListResponse, TipResponse
 

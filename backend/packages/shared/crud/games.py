@@ -11,10 +11,10 @@ from ..cache import (
     medium_cache,
     short_cache,
 )
+from ..ingestion import FixtureDTO
 from ..logger import get_logger
 from ..models import Game, Tip
 from ..schemas.games import GameResponse
-from ..ingestion import FixtureDTO
 from ..teams import canonical_team
 from ..utils import generate_slug
 

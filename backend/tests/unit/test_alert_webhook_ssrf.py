@@ -33,7 +33,6 @@ import pytest
 
 from packages.shared.alerting import WebhookURLValidationError, validate_webhook_url
 
-
 # A stable, "globally routable" address used in tests to avoid hitting DNS.
 # (Cloudflare 1.1.1.1 is a real anycast address; we use it only to feed
 # the validator's address-check logic, never to make a real request.)
@@ -117,7 +116,7 @@ class TestValidateWebhookURL:
         assert validate_webhook_url(None) is None
 
 
-class TestValidateWebhookURL_DNSResolution:
+class TestValidateWebhookURLDNSResolution:
     """Hostname-based URLs are resolved and every IP is checked."""
 
     def test_dns_resolves_to_public_ip_accepted(self) -> None:

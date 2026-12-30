@@ -6,10 +6,8 @@ not implemented or documented.  These tests pin the behaviour down.
 """
 
 import importlib.util
-import os
 import sys
 from pathlib import Path
-
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "migrate_and_seed.py"

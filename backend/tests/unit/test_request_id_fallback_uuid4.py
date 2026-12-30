@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 

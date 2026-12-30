@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from packages.shared.ingestion import FixtureDTO, FeedProvider
+from packages.shared.ingestion import FeedProvider, FixtureDTO
 from packages.shared.ingestion.squiggle_provider import (
     SquiggleProvider,
     fixture_from_squiggle,

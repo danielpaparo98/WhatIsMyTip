@@ -6,14 +6,11 @@ and the new ``app.cron.historic_refresh.HistoricRefreshJob`` invoke.
 
 from __future__ import annotations
 
-import time
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from packages.shared.services.historic_refresh import (
-    BATCH_SIZE,
-    MAX_RUNTIME_SECONDS,
     run_historic_refresh,
 )
 
