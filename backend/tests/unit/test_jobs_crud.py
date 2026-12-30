@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from packages.shared.crud.jobs import JobLockCRUD
@@ -88,3 +89,86 @@ class TestAcquireLockTriggersStaleCleanup:
                 locked_by="i",
                 expires_seconds=60,
             )
+
+
+# ---------------------------------------------------------------------------
+# Disconnect during opportunistic cleanup (GlitchTip issue #444)
+# ---------------------------------------------------------------------------
+
+
+class TestAcquireLockSurvivesCleanupDisconnect:
+    """When the opportunistic cleanup hits a dead connection, SQLAlchemy
+    invalidates the connection and leaves the session transaction in a
+    pending-rollback state.  The old code swallowed the exception without
+    rolling back, so the very next statement — the atomic INSERT — raised
+    ``PendingRollbackError`` ("Can't reconnect until invalid transaction is
+    rolled back"), failing every job tick until the incident cleared
+    (GlitchTip issue #444).
+
+    Contract: a cleanup failure must roll the session back to a clean
+    state *before* the lock INSERT proceeds."""
+
+    @pytest.mark.asyncio
+    async def test_cleanup_disconnect_triggers_session_rollback(self):
+        """A failed cleanup must be followed by ``session.rollback()`` —
+        the swallowed error must not leave a pending-rollback session."""
+        session = AsyncMock(spec=AsyncSession)
+        result_mock = MagicMock()
+        result_mock.rowcount = 1
+        result_mock.scalar_one_or_none.return_value = SimpleNamespace(
+            id=1, job_name="t", locked_at=None, locked_by="i", expires_at=None
+        )
+        session.execute = AsyncMock(return_value=result_mock)
+
+        crud = JobLockCRUD(session)
+        with patch.object(
+            crud,
+            "cleanup_expired_locks",
+            new=AsyncMock(
+                side_effect=OperationalError(
+                    "connection was closed in the middle of operation",
+                    {},
+                    Exception("ConnectionDoesNotExistError"),
+                )
+            ),
+        ):
+            await crud.acquire_lock(job_name="t", locked_by="i", expires_seconds=60)
+
+        assert session.rollback.await_count == 1, (
+            "cleanup failure must roll the session back before the "
+            "lock INSERT, otherwise the INSERT raises PendingRollbackError"
+        )
+
+    @pytest.mark.asyncio
+    async def test_lock_still_acquired_after_cleanup_disconnect(self):
+        """After a cleanup disconnect + rollback, the lock INSERT must
+        still run and the lock be acquired — the job must not lose its
+        tick to an infrastructural blip."""
+        session = AsyncMock(spec=AsyncSession)
+        result_mock = MagicMock()
+        result_mock.rowcount = 1
+        result_mock.scalar_one_or_none.return_value = SimpleNamespace(
+            id=1, job_name="t", locked_at=None, locked_by="i", expires_at=None
+        )
+        session.execute = AsyncMock(return_value=result_mock)
+
+        crud = JobLockCRUD(session)
+        with patch.object(
+            crud,
+            "cleanup_expired_locks",
+            new=AsyncMock(
+                side_effect=OperationalError(
+                    "connection was closed in the middle of operation",
+                    {},
+                    Exception("ConnectionDoesNotExistError"),
+                )
+            ),
+        ):
+            lock = await crud.acquire_lock(
+                job_name="t", locked_by="i", expires_seconds=60
+            )
+
+        assert lock is not None, (
+            "acquire_lock must still acquire the lock after a cleanup "
+            "disconnect (rollback recovered the session)"
+        )

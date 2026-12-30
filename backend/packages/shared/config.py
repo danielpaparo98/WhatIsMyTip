@@ -82,6 +82,15 @@ class Settings(BaseSettings):
     db_pool_size: int = 2
     db_max_overflow: int = 3
     db_pool_timeout: int = 30
+    # Bound asyncpg connect/statement durations (GlitchTip #444).  Without
+    # them a network black hole between the app and the managed Postgres
+    # hangs a connection attempt or query for minutes (2-minute TCP stalls
+    # were observed), tying up pool connections until QueuePool overflow
+    # exhausts and unrelated jobs start failing.  Read from:
+    #   DB_CONNECT_TIMEOUT  (default 15 seconds)
+    #   DB_COMMAND_TIMEOUT  (default 60 seconds)
+    db_connect_timeout: int = 15
+    db_command_timeout: int = 60
 
     # --- Phase 3 in-process APScheduler cron expressions ---
     cron_timezone: str = "Australia/Perth"

@@ -152,6 +152,28 @@ class TestLiveWiring:
             assert provider.source == "isports"
             assert "stats.isports.net.au/api" in config.source_note
 
+    def test_sportix_leagues_resolve_by_competition_slug(self):
+        """GlitchTip issue 401: the WAFL tenant labels BOTH the WAFL and
+        the WAFLW competitions "League" — only the slug distinguishes
+        them.  Each Sportix league pins its slug so fixture and crest
+        scoping resolve the right competition (name-only matching raised
+        `Competition 'WAFLW' not found` every waflw sync)."""
+        from packages.shared.ingestion.sportix_provider import SportixProvider
+
+        wafl = STATE_LEAGUES["wafl"].provider_factory()
+        waflw = STATE_LEAGUES["waflw"].provider_factory()
+
+        assert isinstance(wafl, SportixProvider)
+        assert wafl.competition_name == "League"
+        assert wafl.competition_slug == "league"
+        assert wafl.source == "sportix-wafl"
+
+        assert isinstance(waflw, SportixProvider)
+        # NOT "WAFLW" — no competition on the tenant carries that name.
+        assert waflw.competition_name == "League"
+        assert waflw.competition_slug == "waflw"
+        assert waflw.source == "sportix-waflw"
+
     def test_timezones_kept_per_state(self):
         assert STATE_LEAGUES["vfl"].timezone == "Australia/Melbourne"
         assert STATE_LEAGUES["aflw"].timezone == "Australia/Melbourne"

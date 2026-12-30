@@ -11,7 +11,9 @@ Source findings (2026-09-24):
 * **WAFL** — wafl.com.au runs on the Sportix platform; the site's own
   public client credentials expose a clean JSON API. LIVE.
 * **WAFLW / Colts / Reserves** — same Sportix tenant as the WAFL
-  (competition_name is the only difference). LIVE.
+  (competition slug is the only difference — WAFL and WAFLW BOTH
+  publish the display name "League", resolved by slug; see the
+  SportixProvider). LIVE.
 * **VFL / VFLW / SANFL / AFLW** — the AFL platform's open v2 match API
   (``aflapi.afl.com.au/afl/v2``) serves ``competitions/{id}/compseasons``
   and ``matches`` without auth (VFL=7, AFLW=3, VFLW=11, SANFL=14). LIVE
@@ -54,16 +56,22 @@ STATE_LEAGUES: Dict[str, LeagueConfig] = {
     "wafl": LeagueConfig(
         name="West Australian Football League",
         timezone="Australia/Perth",
-        provider_factory=lambda: _sportix("sportix-wafl", "League"),
+        provider_factory=lambda: _sportix("sportix-wafl", "League", "league"),
         status="live",
         source_note="wafl.com.au (Sportix public API)",
     ),
     "waflw": LeagueConfig(
         name="Western Australian Women's Football League",
         timezone="Australia/Perth",
-        provider_factory=lambda: _sportix("sportix-waflw", "WAFLW"),
+        # NOT competition_name "WAFLW" — no competition on the tenant
+        # carries that name; WAFL and WAFLW are both published as
+        # "League" and the slug is the discriminator (GlitchTip 401).
+        provider_factory=lambda: _sportix("sportix-waflw", "League", "waflw"),
         status="live-same-tenant",
-        source_note="Same Sportix tenant as the WAFL; competition_name='WAFLW'",
+        source_note=(
+            "Same Sportix tenant as the WAFL; both publish name 'League' "
+            "— resolved by slug 'waflw'"
+        ),
     ),
     "sanfl": LeagueConfig(
         name="South Australian National Football League",
@@ -131,10 +139,16 @@ STATE_LEAGUES: Dict[str, LeagueConfig] = {
 }
 
 
-def _sportix(source: str, competition_name: str) -> FeedProvider:
+def _sportix(
+    source: str, competition_name: str, competition_slug: Optional[str] = None
+) -> FeedProvider:
     from .sportix_provider import SportixProvider
 
-    return SportixProvider(source=source, competition_name=competition_name)
+    return SportixProvider(
+        source=source,
+        competition_name=competition_name,
+        competition_slug=competition_slug,
+    )
 
 
 def _afl_platform(competition_id: int, competition_name: str) -> FeedProvider:

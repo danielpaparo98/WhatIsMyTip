@@ -71,7 +71,10 @@ class BaseJob(ABC):
 
     1. Generating a unique ``execution_id`` for correlation in logs.
     2. Acquiring a :class:`JobLock` (DB row with ``expires_at``); the
-       job is skipped if another instance is already running.
+       job is skipped if another instance is already running.  Transient
+       DB failures during acquisition are retried on a fresh session
+       (``lock_acquire_attempts``) so one disconnect doesn't lose the
+       whole tick (GlitchTip #444).
     3. Writing a :class:`JobExecution` row in ``running`` state.
     4. Calling :func:`retry_with_backoff` around :meth:`run` with
        ``max_retries`` and exponential backoff + jitter.
@@ -94,6 +97,16 @@ class BaseJob(ABC):
     backoff_multiplier: float = 2.0
     initial_delay: float = 1.0
     jitter: float = 0.1
+
+    #: Attempts for the lock-acquisition phase (acquire + execution row).
+    #: A transient DB failure there — e.g. a mid-operation disconnect on
+    #: managed Postgres (GlitchTip #444) — used to lose the whole job
+    #: tick.  Each attempt uses a FRESH session, so a poisoned session
+    #: from a failed attempt can never leak into the next one.
+    lock_acquire_attempts: int = 3
+    #: Base delay (seconds) between lock-acquisition attempts, multiplied
+    #: by the attempt number (1→2 s, 2→4 s with the default 2.0).
+    lock_retry_delay: float = 2.0
 
     def __init__(
         self,
@@ -123,6 +136,43 @@ class BaseJob(ABC):
         """
         raise NotImplementedError
 
+    async def _acquire_lock_and_start_execution(self, lock_owner: str) -> Optional[int]:
+        """Acquire the job lock and write the initial execution row.
+
+        Opens ONE FRESH session per call — callers may retry this method
+        after a transient DB failure, and a session poisoned by a
+        previous attempt (e.g. left pending-rollback after a disconnect)
+        must never leak into the next one.
+
+        Returns:
+            The execution PK, or ``None`` if the lock is held by another
+            instance (the caller should skip the run).
+
+        Raises:
+            Exception: any DB failure propagates to the caller, which
+                retries with backoff before giving up.
+        """
+        async with self._session_factory() as session:
+            lock_crud = JobLockCRUD(session)
+            execution_crud = JobExecutionCRUD(session)
+
+            lock = await lock_crud.acquire_lock(
+                job_name=self.name,
+                locked_by=lock_owner,
+                # TTL must cover the job's own timeout, plus a small
+                # buffer, so the lock never expires mid-run (JOBS-H2).
+                expires_seconds=self.timeout_seconds + LOCK_TTL_BUFFER_SECONDS,
+            )
+            if lock is None:
+                return None
+
+            execution = await execution_crud.create_execution(
+                job_name=self.name,
+                status="running",
+            )
+            await session.commit()
+            return execution.id
+
     async def execute(self) -> dict:
         """Top-level entry point. Wraps :meth:`run` in the full cron lifecycle.
 
@@ -146,43 +196,72 @@ class BaseJob(ABC):
         # acquired, never another replica's (JOBS-H3).
         lock_owner = _make_lock_owner(self.name)
 
-        # ----- 1. Acquire lock and write execution row in one session -----
-        try:
-            async with self._session_factory() as session:
-                lock_crud = JobLockCRUD(session)
-                execution_crud = JobExecutionCRUD(session)
-
-                lock = await lock_crud.acquire_lock(
-                    job_name=self.name,
-                    locked_by=lock_owner,
-                    # TTL must cover the job's own timeout, plus a small
-                    # buffer, so the lock never expires mid-run (JOBS-H2).
-                    expires_seconds=self.timeout_seconds + LOCK_TTL_BUFFER_SECONDS,
-                )
-                if lock is None:
-                    logger.info(
-                        "job %s skipped: lock held by another instance",
+        # ----- 1. Acquire lock and write execution row (with retry) -----
+        #
+        # Transient DB failures here (mid-operation disconnects — GlitchTip
+        # #444) must not lose the whole tick: retry with a short delay,
+        # each attempt on a FRESH session.  A permanently-held lock (None)
+        # is a skip, not an error, and is never retried.
+        #
+        # ``max(1, ...)`` clamps a misconfigured ``lock_acquire_attempts <= 0``
+        # to a single attempt — an empty range would silently skip every run
+        # forever as ``lock_held`` (review F4/F5).
+        attempts = max(1, self.lock_acquire_attempts)
+        for attempt in range(1, attempts + 1):
+            try:
+                execution_pk = await self._acquire_lock_and_start_execution(lock_owner)
+                break
+            except Exception as exc:  # noqa: BLE001
+                # A failure AFTER the lock INSERT committed (e.g. the
+                # execution-row commit hit a disconnect) leaves THIS run's
+                # own lock in place.  Without releasing it, the next
+                # attempt can never re-acquire (expires_at is still in the
+                # future) and would silently "skip: lock_held" against
+                # ourselves.  Best-effort release of our own lock first —
+                # safe because lock_owner is unique per run (JOBS-H3), so
+                # release can never touch another instance's lock; a
+                # commit that never happened simply finds no row.
+                try:
+                    async with self._session_factory() as session:
+                        await JobLockCRUD(session).release_lock(
+                            job_name=self.name, locked_by=lock_owner
+                        )
+                except Exception:  # noqa: BLE001
+                    logger.debug(
+                        "job %s own-lock release after failed attempt failed",
                         self.name,
+                        exc_info=True,
+                    )
+                if attempt >= attempts:
+                    logger.exception(
+                        "job %s failed to acquire lock or create execution "
+                        "after %d attempts: %r",
+                        self.name,
+                        attempts,
+                        exc,
                         extra={"job_name": self.name, "execution_id": execution_id},
                     )
-                    return {"skipped": True, "reason": "lock_held"}
-
-                execution = await execution_crud.create_execution(
-                    job_name=self.name,
-                    status="running",
+                    # If we couldn't even acquire a lock, there's nothing
+                    # to alert about (the infrastructure is down) — let
+                    # the caller decide.
+                    raise
+                logger.warning(
+                    "job %s lock-acquisition attempt %d/%d failed, retrying: %r",
+                    self.name,
+                    attempt,
+                    attempts,
+                    exc,
+                    extra={"job_name": self.name, "execution_id": execution_id},
                 )
-                execution_pk = execution.id
-                await session.commit()
-        except Exception as exc:  # noqa: BLE001
-            logger.exception(
-                "job %s failed to acquire lock or create execution: %r",
+                await asyncio.sleep(self.lock_retry_delay * attempt)
+
+        if execution_pk is None:
+            logger.info(
+                "job %s skipped: lock held by another instance",
                 self.name,
-                exc,
                 extra={"job_name": self.name, "execution_id": execution_id},
             )
-            # If we couldn't even acquire a lock, there's nothing to alert
-            # about (the infrastructure is down) — let the caller decide.
-            raise
+            return {"skipped": True, "reason": "lock_held"}
 
         # ----- 2. Run with retry + timeout -----
         #
