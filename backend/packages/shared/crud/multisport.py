@@ -12,23 +12,27 @@ tables, with the teams.py canonical map as a transitional AFL fallback
 until aliases are fully seeded (ADR 0001 / P1-6).
 """
 
-from typing import Any, Dict, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Dict, Iterable, Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..logger import get_logger
-from ..services.placeholders import is_placeholder_venue
 from ..models import (
     DERIVED_EVENT_TABLES,
     Event,
     EventParticipant,
     EventSourceRef,
     Participant,
-    Season,
     Team,
     TeamAlias,
 )
+from ..services.placeholders import is_placeholder_venue
+
+if TYPE_CHECKING:
+    # Runtime-safe forward reference: upsert_fixture's annotation is a
+    # string and the DTO is only needed by type checkers (review F821).
+    from ..ingestion import FixtureDTO
 
 logger = get_logger(__name__)
 
@@ -82,7 +86,6 @@ class EventCRUD:
     async def get_participants(
         db: AsyncSession, *, event_id: int
     ) -> list["EventParticipantRow"]:  # noqa: F821 - forward typing hint only
-        from ..models import EventParticipant
 
         result = await db.execute(
             select(EventParticipant).where(EventParticipant.event_id == event_id)
@@ -116,7 +119,6 @@ class EventCRUD:
         import hashlib
         from datetime import datetime, timezone
 
-        from ..models import EventParticipant, EventSourceRef
 
         now = datetime.now(timezone.utc)
         event: Optional[Event] = None

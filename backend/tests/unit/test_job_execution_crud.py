@@ -22,10 +22,9 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
-from sqlalchemy import delete
 from sqlalchemy.sql.dml import Delete, Update
 
-from packages.shared.crud.jobs import JobExecution, JobExecutionCRUD
+from packages.shared.crud.jobs import JobExecutionCRUD
 
 
 def _make_session(*, rowcount: int = 0) -> MagicMock:

@@ -147,7 +147,9 @@ class TestRetryWithBackoff:
 
         assert attempts == max_retries + 1
         # Allow generous slack; the test is about catastrophic runaway, not micro-bench
-        assert elapsed <= max_total + 1.0, f"elapsed {elapsed:.2f}s exceeds budget {max_total + 1.0:.2f}s"
+        assert elapsed <= max_total + 1.0, (
+            f"elapsed {elapsed:.2f}s exceeds budget {max_total + 1.0:.2f}s"
+        )
 
     @pytest.mark.asyncio
     async def test_only_catches_retryable_exceptions(self):
@@ -261,7 +263,9 @@ def _make_fake_session(*, lock_acquired: bool = True, execution_id: int = 99):
     return session, mock_execution
 
 
-def _patch_crud_on_session_module(monkeypatch, *, lock_acquired: bool = True, execution_id: int = 99):
+def _patch_crud_on_session_module(
+    monkeypatch, *, lock_acquired: bool = True, execution_id: int = 99
+):
     """Patch the CRUD classes that BaseJob imports.
 
     BaseJob imports ``JobExecutionCRUD`` and ``JobLockCRUD`` from
@@ -612,23 +616,6 @@ class TestBaseJobExecuteDurationTiming:
 
         alerting = MagicMock()
         alerting.send_failure_alert = AsyncMock()
-
-        # Run body advances the clock by 1s.
-        class _MeasuredJob(_StubJob):
-            run_sleep = 1.0
-
-            async def run(self) -> dict:
-                # Use our own monotonic-bump on each call to advance
-                # the fake clock deterministically.
-                import app.cron.base as _base_mod
-
-                # Read the current fake-monotonic value.
-                current = _base_mod.time.monotonic()
-                # We can't easily bump from inside run(), so just
-                # schedule the bump via the test closure.
-                # (run() is sync from our perspective, just set the
-                # post-condition: the run body took ~1s.)
-                return await super().run() if False else {"ok": True}
 
         # Simpler: bump via a custom run that calls the closure.
         def _make_measured_job():

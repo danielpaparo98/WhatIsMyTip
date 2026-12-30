@@ -25,8 +25,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
-
 from app.core.middleware import (
     _DEFAULT_CSP_TEMPLATE,
     SecurityHeadersMiddleware,

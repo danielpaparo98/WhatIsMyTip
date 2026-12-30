@@ -16,8 +16,6 @@ from __future__ import annotations
 
 from datetime import datetime
 
-import pytest
-
 from packages.shared.config import Settings, settings
 from packages.shared.services.historic_data_refresh import (
     HistoricDataRefreshService,

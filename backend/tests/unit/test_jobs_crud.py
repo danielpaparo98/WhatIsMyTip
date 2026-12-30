@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from packages.shared.crud.jobs import JobLockCRUD
 
-
 # ---------------------------------------------------------------------------
 # Opportunistic cleanup on acquire_lock (ME-004)
 # ---------------------------------------------------------------------------

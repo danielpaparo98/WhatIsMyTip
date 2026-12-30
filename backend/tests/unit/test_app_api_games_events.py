@@ -198,7 +198,6 @@ class TestDeprecationHeaders:
 
         total = GAMES_API_DEPRECATION_DATE.month - 1 + 6
         expected_year = GAMES_API_DEPRECATION_DATE.year + total // 12
-        expected_month = total % 12 + 1
         assert SUNSET_PATTERN.match(GAMES_API_SUNSET_HEADER)
         assert str(expected_year) in GAMES_API_SUNSET_HEADER
         assert isinstance(GAMES_API_DEPRECATION_DATE, date)

@@ -8,7 +8,6 @@ Verifies that the app refuses to start in production with:
 And that non-production environments are unaffected.
 """
 
-import os
 
 import pytest
 from pydantic import ValidationError

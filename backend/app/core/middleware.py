@@ -14,14 +14,12 @@ import json
 import re
 import secrets
 import uuid
-from typing import Awaitable, Callable
 
 from fastapi import Request
 from starlette.datastructures import State
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from packages.shared.config import settings
-
 
 # ---------------------------------------------------------------------------
 # X-Request-ID validation

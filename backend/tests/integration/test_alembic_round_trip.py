@@ -100,7 +100,7 @@ class TestAlembicRoundTrip:
         result = _run_alembic("history", "--verbose")
         assert result.returncode == 0
         # Each revision should have exactly one down_revision (except base)
-        lines = [l for l in result.stdout.splitlines() if l.strip()]
+        lines = [ln for ln in result.stdout.splitlines() if ln.strip()]
         assert len(lines) >= 2, "Expected at least 2 migrations in history"
 
     def test_no_orphaned_revisions(self):

@@ -453,10 +453,10 @@ def test_load_league_boosted_model_round_trips_artifact_bytes() -> None:
     import numpy as np
     import xgboost as xgb
 
-    X = np.array([[1.0], [2.0], [3.0], [4.0]])
+    x = np.array([[1.0], [2.0], [3.0], [4.0]])
     y = np.array([1.0, 2.0, 3.0, 4.0])
     reg = xgb.XGBRegressor(n_estimators=2, max_depth=1)
-    reg.fit(X, y)
+    reg.fit(x, y)
     artifact = reg.get_booster().save_raw(raw_format="json")
 
     loaded = load_league_boosted_model(artifact)
@@ -473,10 +473,10 @@ def test_league_boosted_tip_composes_features_and_artifact_bytes() -> None:
     prior = [_event(1, home_pid=11, away_pid=21, home_score=90, away_score=70)]
     event = _event(2)
     row = build_league_feature_vector(event, prior, [], LEAGUE_HEURISTICS)
-    X = np.array([row] * 4, dtype=float)
+    x = np.array([row] * 4, dtype=float)
     y = np.array([12.0, -8.0, 5.0, -3.0])
     reg = xgb.XGBRegressor(n_estimators=2, max_depth=1)
-    reg.fit(X, y)
+    reg.fit(x, y)
     artifact = reg.get_booster().save_raw(raw_format="json")
 
     tip = league_boosted_tip(event, prior, [], artifact)

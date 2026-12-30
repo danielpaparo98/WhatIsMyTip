@@ -51,12 +51,12 @@ class TestScrapeInjuriesContract:
             },
         ]
 
-        with patch("scripts.scrape_to_csv.FootyWireClient") as MockClient:
+        with patch("scripts.scrape_to_csv.FootyWireClient") as mock_client:
             instance = MagicMock()
             instance.__aenter__ = AsyncMock(return_value=instance)
             instance.__aexit__ = AsyncMock(return_value=None)
             instance.get_injury_list = AsyncMock(return_value=fake_injuries)
-            MockClient.return_value = instance
+            mock_client.return_value = instance
 
             count = await scrape_injuries(str(tmp_path), verbose=False)
 
@@ -98,12 +98,12 @@ class TestScrapeInjuriesContract:
             },
         ]
 
-        with patch("scripts.scrape_to_csv.FootyWireClient") as MockClient:
+        with patch("scripts.scrape_to_csv.FootyWireClient") as mock_client:
             instance = MagicMock()
             instance.__aenter__ = AsyncMock(return_value=instance)
             instance.__aexit__ = AsyncMock(return_value=None)
             instance.get_injury_list = AsyncMock(return_value=fake_injuries)
-            MockClient.return_value = instance
+            mock_client.return_value = instance
 
             await scrape_injuries(str(tmp_path), verbose=False)
 

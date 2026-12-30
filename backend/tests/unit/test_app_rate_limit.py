@@ -74,9 +74,10 @@ class TestGetLimiter:
         avoids depending on slowapi's internal ``__str__`` formatting,
         which is lazy and varies between versions.
         """
+        from slowapi import Limiter
+
         from app.core.rate_limit import get_limiter
         from packages.shared.config import settings
-        from slowapi import Limiter
 
         monkeypatch.setattr(settings, "rate_limit_max_requests", 42)
         monkeypatch.setattr(settings, "rate_limit_window_seconds", 60)
@@ -100,8 +101,9 @@ class TestGetLimiter:
         assert "60" in first
 
     def test_uses_real_remote_address_key_func(self):
-        from app.core.rate_limit import get_limiter
         from slowapi.util import get_remote_address
+
+        from app.core.rate_limit import get_limiter
 
         limiter = get_limiter()
         # The key function should be ``get_remote_address`` from slowapi,
@@ -153,10 +155,11 @@ class TestLimiterIntegration:
             pytest.skip(
                 "Redis unavailable — skipping rate-limit integration test"
             )
-        from app.core.rate_limit import get_limiter
-        from packages.shared.config import settings
         from slowapi import _rate_limit_exceeded_handler
         from slowapi.errors import RateLimitExceeded
+
+        from app.core.rate_limit import get_limiter
+        from packages.shared.config import settings
 
         # Force a tight per-route limit by patching settings
         monkeypatch.setattr(settings, "rate_limit_max_requests", 5)

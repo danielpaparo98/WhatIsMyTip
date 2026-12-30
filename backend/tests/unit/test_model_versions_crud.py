@@ -49,7 +49,6 @@ from packages.shared.crud.model_versions import (
 )
 from packages.shared.models import Base, ModelCoefficient, ModelVersion
 
-
 # Mark all tests in this module with ``@pytest.mark.postgres`` so the
 # standard unit-test run can be filtered on machines without Podman.
 pytestmark = pytest.mark.postgres

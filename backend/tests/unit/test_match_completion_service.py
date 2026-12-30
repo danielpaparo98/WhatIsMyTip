@@ -163,6 +163,7 @@ class TestDateWindowFilter:
     @pytest.mark.asyncio
     async def test_get_games_uses_date_window_filter(self, monkeypatch):
         from types import SimpleNamespace
+
         from packages.shared.services.match_completion import (
             MatchCompletionDetectorService,
         )

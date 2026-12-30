@@ -9,7 +9,7 @@ The validator is a single ``model_validator(mode="after")`` that
 accepts three input shapes:
 
   * **CSV string**         ``"http://a,http://b"``            \u2192 ``["http://a", "http://b"]``
-  * **default list**       ``["http://a", "http://b"]``       \u2192 ``["http://a", "http://b"]`` (passthrough)
+  * **default list**       ``["http://a", "http://b"]``       \u2192 passthrough
   * **JSON list string**   ``'["http://a","http://b"]'``      \u2192 list of strings
 
 The tests pin all three input shapes AND assert that the legacy
@@ -18,8 +18,6 @@ instance must not expose it).
 """
 
 from __future__ import annotations
-
-import pytest
 
 from packages.shared.config import Settings
 

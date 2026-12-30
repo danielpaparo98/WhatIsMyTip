@@ -40,7 +40,6 @@ from sqlalchemy.pool import NullPool
 from packages.shared.crud.tips import TipCRUD
 from packages.shared.models import Base, Game, Tip
 
-
 pytestmark = pytest.mark.postgres
 
 

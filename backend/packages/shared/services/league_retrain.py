@@ -79,7 +79,7 @@ from sqlalchemy.orm import aliased
 
 from ..crud.model_versions import create_model_version, next_version_number
 from ..logger import get_logger
-from ..models import Competition, Event, EventParticipant, ModelVersion, Season
+from ..models import Competition, Event, EventParticipant, Season
 from .league_consensus import build_league_feature_vector, league_feature_names_for
 from .league_heuristics import (
     LEAGUE_HEURISTICS,
