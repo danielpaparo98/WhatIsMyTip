@@ -59,7 +59,6 @@ from sqlalchemy.pool import NullPool
 from packages.shared.crud.generation_progress import GenerationProgressCRUD
 from packages.shared.models import Base, GenerationProgress
 
-
 # Mark all tests in this module with ``@pytest.mark.postgres`` so the
 # standard unit-test run can be filtered on machines without Podman.
 pytestmark = pytest.mark.postgres

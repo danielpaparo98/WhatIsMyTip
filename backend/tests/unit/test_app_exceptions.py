@@ -118,12 +118,12 @@ class TestLegacyExceptionsReexported:
         assert issubclass(JobError, Exception)
 
     def test_transient_job_error_reexported(self):
-        from app.core.exceptions import TransientJobError, JobError
+        from app.core.exceptions import JobError, TransientJobError
 
         assert issubclass(TransientJobError, JobError)
 
     def test_permanent_job_error_reexported(self):
-        from app.core.exceptions import PermanentJobError, JobError
+        from app.core.exceptions import JobError, PermanentJobError
 
         assert issubclass(PermanentJobError, JobError)
 

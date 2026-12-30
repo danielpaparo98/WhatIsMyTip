@@ -199,7 +199,8 @@ async def test_upgrade_copies_afl_data(_db_at_0009):
     assert await _scalar(async_dsn, "SELECT id FROM sports WHERE id = 'afl'") == "afl"
     competition_id = await _scalar(
         async_dsn,
-        "SELECT id FROM competitions WHERE sport_id = 'afl' AND name = 'Australian Football League'",
+        "SELECT id FROM competitions WHERE sport_id = 'afl' "
+        "AND name = 'Australian Football League'",
     )
     assert competition_id is not None
     season_id = await _scalar(
@@ -211,7 +212,8 @@ async def test_upgrade_copies_afl_data(_db_at_0009):
     # --- participants: aliases canonicalized into ONE team ----------------
     adelaide_id = await _scalar(
         async_dsn,
-        "SELECT id FROM participants WHERE sport_id = 'afl' AND kind = 'team' AND name = 'Adelaide'",
+        "SELECT id FROM participants WHERE sport_id = 'afl' "
+        "AND kind = 'team' AND name = 'Adelaide'",
     )
     assert adelaide_id is not None
     assert await _scalar(

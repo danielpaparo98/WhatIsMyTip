@@ -24,13 +24,11 @@ Special cases (from the inventory):
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from tests.integration.conftest import ADMIN_HEADERS
-
 
 # ---------------------------------------------------------------------------
 # GET /api/tips/

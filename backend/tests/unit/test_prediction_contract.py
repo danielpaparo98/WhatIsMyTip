@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import inspect
 import typing
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -141,8 +143,6 @@ class TestOrchestratorAbstentionSeam:
 
     @pytest.mark.asyncio
     async def test_abstained_model_excluded_but_not_failed(self):
-        from types import SimpleNamespace
-        from unittest.mock import AsyncMock, MagicMock
 
         good = SimpleNamespace(
             get_name=lambda: "good",
@@ -163,8 +163,6 @@ class TestOrchestratorAbstentionSeam:
 
     @pytest.mark.asyncio
     async def test_raising_model_still_reported_failed(self):
-        from types import SimpleNamespace
-        from unittest.mock import AsyncMock, MagicMock
 
         crasher = SimpleNamespace(
             get_name=lambda: "crasher",
@@ -178,7 +176,3 @@ class TestOrchestratorAbstentionSeam:
 
         assert predictions == {}
         assert failed == ["crasher"]
-
-
-from types import SimpleNamespace  # noqa: E402
-from unittest.mock import AsyncMock, MagicMock  # noqa: E402

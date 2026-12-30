@@ -29,7 +29,9 @@ from packages.shared.ingestion.squiggle_provider import fixture_from_squiggle
 # ---------------------------------------------------------------------------
 
 
-def _make_game(*, game_id: int = 42, slug: str = "abc-12345", season: int = 2025, round_id: int = 1):
+def _make_game(
+    *, game_id: int = 42, slug: str = "abc-12345", season: int = 2025, round_id: int = 1
+):
     """Build a stand-in Game ORM object with the fields the cache
     invalidation code reads.  Avoids the SQLAlchemy declarative
     machinery entirely.
@@ -191,10 +193,13 @@ class TestTeamNameCanonicalisation:
         }
 
         with patch.object(GameCRUD, "get_by_squiggle_id", AsyncMock(return_value=None)), \
-                patch.object(GameCRUD, "_generate_unique_slug", AsyncMock(return_value="abc-12345")), \
+                patch.object(GameCRUD, "_generate_unique_slug",
+                             AsyncMock(return_value="abc-12345")), \
                 patch.object(short_cache, "delete", AsyncMock(return_value=True)), \
                 patch.object(medium_cache, "delete", AsyncMock(return_value=True)):
-            result = await GameCRUD.create_or_update_with_tracking(db, fixture_from_squiggle(game_data))
+            result = await GameCRUD.create_or_update_with_tracking(
+                db, fixture_from_squiggle(game_data)
+            )
 
         game = result["game"]
         assert game.home_team == "Bulldogs"

@@ -24,7 +24,6 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-
 # Map of module path → (class to instantiate, init kwargs) tuples.
 # Each entry is a class the test will patch ``httpx.AsyncClient`` on,
 # construct, and inspect the captured kwargs.

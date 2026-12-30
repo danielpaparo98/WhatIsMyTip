@@ -7,11 +7,10 @@ by migration 0010 (ADR 0001).
 
 from __future__ import annotations
 
-import pytest
-
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -18,7 +18,6 @@ authoritative response shape.
 """
 from __future__ import annotations
 
-
 # ---------------------------------------------------------------------------
 # Auto-mounted FastAPI routes
 # ---------------------------------------------------------------------------

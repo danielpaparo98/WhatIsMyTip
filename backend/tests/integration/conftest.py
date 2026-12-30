@@ -82,13 +82,12 @@ from sqlalchemy.pool import NullPool
 
 from packages.shared.models import (
     BacktestResult,
+    Game,
     GenerationProgress,
     JobExecution,
     ModelPrediction,
     Tip,
 )
-from packages.shared.models import Game
-
 
 # Mark every test in this directory with @pytest.mark.postgres so the
 # default unit-test run can filter it on machines without Podman.
@@ -457,8 +456,8 @@ def client(
 
     # Import here (not at module top) so the env-var setup above runs
     # before ``Settings()`` is constructed.
-    from main import app
     from app.core import db_deps
+    from main import app
 
     # Override the DB dependency to use our testcontainer session_factory.
     async def _override():

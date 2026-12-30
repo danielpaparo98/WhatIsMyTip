@@ -129,6 +129,47 @@ operational contract:
   correlate the issue's timestamp with `job_executions` /
   `X-Request-ID` log lines.
 
+## Database statement timeouts (asyncpg)
+
+GlitchTip issue #444 (2026-12-28): managed-Postgres disconnects hung
+connects/queries for minutes, clogging the pool and cascading failures
+across all cron jobs. The engine now bounds asyncpg durations via
+`connect_args` (see `packages/shared/db.py`):
+
+| Setting | Env var | Default | Bounds |
+|---------|---------|---------|--------|
+| connect timeout | `DB_CONNECT_TIMEOUT` | 15 s | connection establishment |
+| command timeout | `DB_COMMAND_TIMEOUT` | 60 s | each individual statement |
+
+**Exempt paths** (not affected by the asyncpg timeout):
+- Alembic migrations — sync psycopg2 engine (`alembic/env.py` strips
+  `+asyncpg`; LO-006).
+- Anything outside the async engine (scripts using psycopg2 directly).
+
+**Per-statement audit** — run this on the managed DB (needs the
+`pg_stat_statements` extension, enabled by default on DO managed
+Postgres) to confirm no legitimate statement approaches the 60 s cap:
+
+```sql
+SELECT
+  round(mean_exec_time::numeric, 1)  AS mean_ms,
+  round(max_exec_time::numeric, 1)   AS max_ms,
+  calls,
+  left(query, 90)                    AS query
+FROM pg_stat_statements
+WHERE query NOT LIKE '%pg_stat_statements%'
+ORDER BY max_exec_time DESC
+LIMIT 20;
+```
+
+If `max_ms` for any legitimate statement approaches 60 000, raise
+`DB_COMMAND_TIMEOUT` for the deployment (env var, no code change).
+Code-scan conclusion (2026-12-30): no single mega-statement exists in
+the services — writes are per-entity or season-batched with frequent
+commits; the theoretical exposure is large analytical `SELECT`s in the
+weekly `historic-refresh` / `model-retrain` jobs and the backtest
+services, which this query will quantify.
+
 ## Current cross-links
 
 | Topic | Reference |

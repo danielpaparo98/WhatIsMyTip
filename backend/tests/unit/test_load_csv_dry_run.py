@@ -18,8 +18,6 @@ import os
 import sys
 from unittest.mock import patch
 
-import pytest
-
 # Ensure backend is on sys.path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -211,7 +209,6 @@ class TestDryRunCli:
 
         captured_parsers = []
 
-        original_parser = None
         from argparse import ArgumentParser
 
         original_init = ArgumentParser.__init__

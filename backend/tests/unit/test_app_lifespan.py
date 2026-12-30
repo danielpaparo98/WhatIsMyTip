@@ -12,10 +12,8 @@ Covers:
 
 from __future__ import annotations
 
-import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -66,7 +64,9 @@ def _patch_scheduler(monkeypatch, *, scheduler_healthy=True):
     """Patch the scheduler init/shutdown helpers."""
     scheduler = MagicMock(name="scheduler")
     scheduler.running = True
-    scheduler.get_jobs = MagicMock(return_value=[MagicMock(), MagicMock(), MagicMock(), MagicMock()])
+    scheduler.get_jobs = MagicMock(
+        return_value=[MagicMock(), MagicMock(), MagicMock(), MagicMock()]
+    )
     scheduler.shutdown = MagicMock()
 
     async def _fake_init_scheduler(session_factory, *, existing=None):

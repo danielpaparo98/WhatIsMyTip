@@ -19,7 +19,9 @@ class GamesQuery(BaseModel):
     """Query parameters for ``GET /api/games``."""
 
     season: Optional[int] = Field(default=None, ge=2000, description="Filter by season year")
-    round: Optional[int] = Field(default=None, ge=1, alias="round_id", description="Filter by round number")
+    round: Optional[int] = Field(
+        default=None, ge=1, alias="round_id", description="Filter by round number"
+    )
     upcoming: bool = Field(default=False)
     latest: bool = Field(default=False)
 
@@ -54,7 +56,9 @@ class TipsByHeuristicQuery(BaseModel):
 class BacktestQuery(BaseModel):
     """Query parameters for ``GET /api/backtest`` (compare / table endpoints)."""
 
-    season: Optional[int] = Field(default=None, ge=2000, description="Required for /compare and /table")
+    season: Optional[int] = Field(
+        default=None, ge=2000, description="Required for /compare and /table"
+    )
 
 
 class BacktestModelCompareQuery(BaseModel):

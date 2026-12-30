@@ -73,6 +73,11 @@ markers = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Mirror the [tool.mypy] exclusions: alembic/ migrations carry long frozen
+# SQL lines and scripts/ is operator tooling — neither is production code
+# and re-linting them failed `ruff check .` on every CI run since the
+# workflow's lint step was added (279 pre-existing findings).
+extend-exclude = ["alembic", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W"]

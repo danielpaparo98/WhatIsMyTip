@@ -228,7 +228,7 @@ async def run_historic_refresh(
             )
             for op in active_ops:
                 await GenerationProgressCRUD.mark_completed(
-                    session, op.id, completed_items=len(ALL_SEASONS)
+                    session, op.id, completed_items=len(seasons_to_process)
                 )
             await session.commit()
             if active_ops:

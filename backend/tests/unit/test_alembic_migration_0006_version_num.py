@@ -37,7 +37,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-
 # Mark all tests in this module with ``@pytest.mark.postgres`` so the
 # standard unit-test run can be filtered on machines without Podman.
 pytestmark = pytest.mark.postgres

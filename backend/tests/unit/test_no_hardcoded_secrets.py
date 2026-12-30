@@ -34,8 +34,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 # ── Configuration ───────────────────────────────────────────────────────
 #
 # The scanner iterates over ``SECRET_PATTERNS``; any single match on a

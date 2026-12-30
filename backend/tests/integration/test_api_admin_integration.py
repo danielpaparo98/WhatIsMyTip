@@ -25,18 +25,16 @@ testcontainer's ``generation_progress`` table.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import AsyncIterator
 from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from packages.shared.models import GenerationProgress
-
 from tests.integration.conftest import ADMIN_HEADERS
-
 
 # ---------------------------------------------------------------------------
 # GET /api/admin/metrics
@@ -165,8 +163,8 @@ class TestHistoricRefreshProgressNotFound:
 
         settings.admin_api_key = admin_api_key
 
-        from main import app
         from app.core import db_deps
+        from main import app
 
         async def _override():
             async with empty_progress_db() as session:
@@ -223,8 +221,8 @@ class TestHistoricRefreshProgressInFlight:
 
         settings.admin_api_key = admin_api_key
 
-        from main import app
         from app.core import db_deps
+        from main import app
 
         async def _override():
             async with progress_with_inflight() as session:
@@ -332,8 +330,8 @@ class TestHistoricRefreshProgressFailedWins:
 
         settings.admin_api_key = admin_api_key
 
-        from main import app
         from app.core import db_deps
+        from main import app
 
         async def _override():
             async with progress_with_failed() as session:

@@ -18,7 +18,6 @@ from fastapi.testclient import TestClient
 
 from packages.shared.config import settings
 
-
 # ---------------------------------------------------------------------------
 # SecurityHeadersMiddleware
 # ---------------------------------------------------------------------------
@@ -261,8 +260,9 @@ class TestRequestIDMiddleware:
         assert rid[14] == "4"  # version
 
     def test_get_request_id_dependency_returns_uuid(self):
-        from app.core.middleware import RequestIDMiddleware, get_request_id
         from fastapi import Depends
+
+        from app.core.middleware import RequestIDMiddleware, get_request_id
 
         app = FastAPI()
         app.add_middleware(RequestIDMiddleware)
@@ -407,7 +407,6 @@ class TestRequestIDMiddleware:
         With validation in place, the injected CRLF MUST be
         discarded and the replacement UUID4 logged instead.
         """
-        import logging
 
         from app.core.middleware import RequestIDMiddleware
 

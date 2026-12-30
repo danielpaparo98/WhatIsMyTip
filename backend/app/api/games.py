@@ -64,7 +64,6 @@ from packages.shared.schemas.match_analysis import MatchAnalysisResponse
 from packages.shared.schemas.match_report import MatchReportResponse
 from packages.shared.services.match_report import MatchReportService
 
-
 # ---------------------------------------------------------------------------
 # ADR 0001 deprecation headers — applied to every /api/games response
 # (router-level dependency) so legacy clients can discover the window

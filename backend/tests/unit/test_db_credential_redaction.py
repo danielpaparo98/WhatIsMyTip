@@ -7,8 +7,6 @@ against accidental secret leakage via application logs.
 
 import logging
 
-import pytest
-
 from packages.shared.db import _redact_url
 
 

@@ -60,8 +60,8 @@ def _validate_production_security() -> None:
     # Production checks — refuse to start.
     errors: list[str] = []
 
-    _LOCALHOST_DEFAULT = "postgresql+asyncpg://localhost/whatismytip"
-    if not settings.database_url or settings.database_url == _LOCALHOST_DEFAULT:
+    localhost_default = "postgresql+asyncpg://localhost/whatismytip"
+    if not settings.database_url or settings.database_url == localhost_default:
         errors.append(
             "DATABASE_URL is unset or pointing at localhost. "
             "Set DATABASE_URL to the production Postgres DSN."
