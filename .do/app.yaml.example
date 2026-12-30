@@ -58,6 +58,16 @@ services:
   - key: DB_POOL_TIMEOUT
     scope: RUN_AND_BUILD_TIME
     value: "30"
+  # Bounded asyncpg connect/statement durations (GlitchTip #444): without
+  # them a network black hole hangs a connect/query for minutes, clogging
+  # the pool.  Raise DB_COMMAND_TIMEOUT if a legitimate statement ever
+  # needs longer than 60 s.
+  - key: DB_CONNECT_TIMEOUT
+    scope: RUN_AND_BUILD_TIME
+    value: "15"
+  - key: DB_COMMAND_TIMEOUT
+    scope: RUN_AND_BUILD_TIME
+    value: "60"
   - key: REDIS_URL
     scope: RUN_AND_BUILD_TIME
     type: SECRET

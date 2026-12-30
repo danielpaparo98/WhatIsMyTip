@@ -211,6 +211,8 @@ All configuration is managed through [`packages/shared/config.py`](../backend/pa
 | `CURRENT_SEASON` | *(current year)* | AFL season year |
 | `CRON_ENABLED` | `true` | Master switch for the in-process scheduler |
 | `CRON_TIMEZONE` | `Australia/Perth` | Timezone for the scheduler (cron expressions are interpreted in this tz) |
+| `DB_CONNECT_TIMEOUT` | `15` | asyncpg connection-establishment timeout in seconds (bounds network black holes; GlitchTip #444) |
+| `DB_COMMAND_TIMEOUT` | `60` | asyncpg per-statement timeout in seconds (bounds hung queries; raise if a legitimate statement needs longer) |
 
 ### External API Configuration
 
