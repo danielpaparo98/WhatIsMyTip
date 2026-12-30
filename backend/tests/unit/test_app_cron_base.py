@@ -201,6 +201,23 @@ def _make_session_factory(session: AsyncMock):
     return _factory
 
 
+def _make_counting_session_factory(session: AsyncMock):
+    """Factory that yields the same fixed session but COUNTS invocations.
+
+    Pins the "fresh session per attempt" design (review F6): the retry
+    loop must open one session per lock-acquisition attempt plus one per
+    own-lock release, never hoist a session across attempts.
+    """
+    calls = {"count": 0}
+
+    @asynccontextmanager
+    async def _factory():
+        calls["count"] += 1
+        yield session
+
+    return _factory, calls
+
+
 class _StubJob(BaseJob):
     """Concrete BaseJob for testing."""
 
@@ -670,8 +687,9 @@ class TestBaseJobLockAcquisitionRetry:
 
     @pytest.mark.asyncio
     async def test_transient_lock_failure_is_retried_and_recovers(self, monkeypatch):
-        """Attempt 1 raises a disconnect; attempt 2 acquires the lock —
-        the job must still run to completion."""
+        """Attempt 1 acquires the lock but fails mid-phase (execution-row
+        commit hits a disconnect); attempt 2 acquires and runs — the job
+        must still run to completion."""
         from sqlalchemy.exc import OperationalError
 
         session = AsyncMock()
@@ -686,12 +704,18 @@ class TestBaseJobLockAcquisitionRetry:
             {},
             Exception("ConnectionDoesNotExistError"),
         )
-        lock_crud.acquire_lock = AsyncMock(side_effect=[disconnect, mock_lock])
+        # Attempt 1: lock acquired, then create_execution dies.
+        # Attempt 2: lock re-acquired, phase completes.
+        lock_crud.acquire_lock = AsyncMock(side_effect=[mock_lock, mock_lock])
+        exec_crud.create_execution = AsyncMock(
+            side_effect=[disconnect, MagicMock(id=99)]
+        )
 
         alerting = MagicMock()
         alerting.send_failure_alert = AsyncMock()
 
-        job = _StubJob(_make_session_factory(session), alerting=alerting)
+        factory, calls = _make_counting_session_factory(session)
+        job = _StubJob(factory, alerting=alerting)
         job.lock_retry_delay = 0.0  # no real sleeping in tests
         result = await job.execute()
 
@@ -701,9 +725,30 @@ class TestBaseJobLockAcquisitionRetry:
         )
         # The job body still ran and the execution row was finalised.
         assert job.run_calls == 1
-        exec_crud.create_execution.assert_awaited_once()
+        assert exec_crud.create_execution.await_count == 2
         update_call = exec_crud.update_execution.call_args
         assert update_call.kwargs["status"] == "completed"
+        # F4: attempt 1 failed AFTER the lock INSERT committed — the run's
+        # own lock must have been released before attempt 2, else attempt 2
+        # would silently "skip: lock_held" against ourselves.
+        # release_lock is awaited 2× total: 1 own-lock release after the
+        # failed attempt + 1 finalize release after the successful run.
+        assert lock_crud.release_lock.await_count == 2
+        acquire_owner = lock_crud.acquire_lock.await_args_list[0].kwargs["locked_by"]
+        release_owners = {
+            call.kwargs["locked_by"] for call in lock_crud.release_lock.await_args_list
+        }
+        assert release_owners == {acquire_owner}, (
+            "own-lock release must target exactly this run's lock_owner "
+            "(JOBS-H3) so it can never touch another instance's lock"
+        )
+        assert acquire_owner.startswith("fastapi-test-job-")
+        # F6: fresh session per phase — 2 acquire attempts + 1 own-lock
+        # release + 1 finalize = 4 session openings.
+        assert calls["count"] == 4, (
+            f"expected 4 session openings (2 attempts + own-lock release "
+            f"+ finalize), got {calls['count']}"
+        )
 
     @pytest.mark.asyncio
     async def test_lock_failure_exhausts_attempts_then_raises(self, monkeypatch):
@@ -728,7 +773,8 @@ class TestBaseJobLockAcquisitionRetry:
         alerting = MagicMock()
         alerting.send_failure_alert = AsyncMock()
 
-        job = _StubJob(_make_session_factory(session), alerting=alerting)
+        factory, calls = _make_counting_session_factory(session)
+        job = _StubJob(factory, alerting=alerting)
         job.lock_acquire_attempts = 3
         job.lock_retry_delay = 0.0
         with pytest.raises(OperationalError):
@@ -739,11 +785,24 @@ class TestBaseJobLockAcquisitionRetry:
         )
         assert job.run_calls == 0
         exec_crud.create_execution.assert_not_awaited()
+        # F4: each failed attempt releases the run's own lock (3×) so a
+        # later attempt (or the next tick) can acquire cleanly.
+        assert lock_crud.release_lock.await_count == 3
+        owners = {
+            call.kwargs["locked_by"]
+            for call in lock_crud.release_lock.await_args_list
+        }
+        acquire_owner = lock_crud.acquire_lock.await_args_list[0].kwargs["locked_by"]
+        assert owners == {acquire_owner}, (
+            "every own-lock release must target this run's lock_owner only"
+        )
+        # F6: 3 acquire sessions + 3 own-lock-release sessions.
+        assert calls["count"] == 6
 
     @pytest.mark.asyncio
     async def test_lock_held_is_not_retried(self, monkeypatch):
         """A legitimately-held lock (acquire_lock returns None) is a skip,
-        not an error — it must never trigger a retry."""
+        not an error — it must never trigger a retry nor a release."""
         session = AsyncMock()
         session.commit = AsyncMock()
         session.refresh = AsyncMock()
@@ -755,10 +814,42 @@ class TestBaseJobLockAcquisitionRetry:
         alerting = MagicMock()
         alerting.send_failure_alert = AsyncMock()
 
-        job = _StubJob(_make_session_factory(session), alerting=alerting)
+        factory, calls = _make_counting_session_factory(session)
+        job = _StubJob(factory, alerting=alerting)
         job.lock_retry_delay = 0.0
         result = await job.execute()
 
         assert result == {"skipped": True, "reason": "lock_held"}
         assert lock_crud.acquire_lock.await_count == 1
         assert job.run_calls == 0
+        # The skip path must never release — the lock belongs to ANOTHER
+        # instance, and releasing it would break mutual exclusion.
+        lock_crud.release_lock.assert_not_awaited()
+        # Only the single acquire session was opened.
+        assert calls["count"] == 1
+
+    @pytest.mark.asyncio
+    async def test_zero_attempts_clamped_to_single_attempt(self, monkeypatch):
+        """Review F5: ``lock_acquire_attempts <= 0`` must be clamped to one
+        attempt — an empty retry range would silently skip every run
+        forever as ``lock_held`` (the most deceptive failure mode)."""
+        session = AsyncMock()
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+        exec_crud, lock_crud = _patch_crud_on_session_module(
+            monkeypatch, lock_acquired=True
+        )
+        lock_crud.acquire_lock = AsyncMock(return_value=MagicMock())
+
+        alerting = MagicMock()
+        alerting.send_failure_alert = AsyncMock()
+
+        job = _StubJob(_make_session_factory(session), alerting=alerting)
+        job.lock_acquire_attempts = 0  # misconfiguration
+        result = await job.execute()
+
+        assert result == {"ok": True}, (
+            "lock_acquire_attempts=0 must still attempt once, never skip"
+        )
+        assert lock_crud.acquire_lock.await_count == 1
+        assert job.run_calls == 1

@@ -65,8 +65,14 @@ class TestNormalizeAsyncUrlTimeouts:
     ``connect_args`` for asyncpg URLs only."""
 
     def test_asyncpg_url_gets_timeouts_and_app_name(self, monkeypatch):
+        from packages.shared.config import settings
         from packages.shared.db import _normalize_async_url
 
+        # F10: pin the process-wide settings singleton — leaked env vars
+        # (DB_CONNECT_TIMEOUT / DB_COMMAND_TIMEOUT) from another test or
+        # the CI runner must not change what this test asserts.
+        monkeypatch.setattr(settings, "db_connect_timeout", 15)
+        monkeypatch.setattr(settings, "db_command_timeout", 60)
         monkeypatch.delenv("DB_SSL_VERIFY", raising=False)
         url = "postgresql+asyncpg://user:pass@db.example.com:5432/app?sslmode=require"
         _, connect_args = _normalize_async_url(url)
@@ -84,6 +90,26 @@ class TestNormalizeAsyncUrlTimeouts:
         )
         # SSL config must still be applied alongside the timeouts.
         assert "ssl" in connect_args
+
+    def test_asyncpg_url_without_ssl_still_gets_timeouts(self, monkeypatch):
+        """Review F11: production URLs do not necessarily carry
+        ``sslmode`` — the timeout injection must not be coupled to the
+        SSL branch.  A plain asyncpg URL gets the timeouts but no SSL ctx."""
+        from packages.shared.config import settings
+        from packages.shared.db import _normalize_async_url
+
+        monkeypatch.setattr(settings, "db_connect_timeout", 15)
+        monkeypatch.setattr(settings, "db_command_timeout", 60)
+        url = "postgresql+asyncpg://user:pass@db.example.com:5432/app"
+        _, connect_args = _normalize_async_url(url)
+
+        assert connect_args["timeout"] == 15
+        assert connect_args["command_timeout"] == 60
+        assert (
+            connect_args["server_settings"]["application_name"]
+            == "whatismytip-backend"
+        )
+        assert "ssl" not in connect_args
 
     def test_non_asyncpg_url_gets_no_driver_specific_args(self):
         from packages.shared.db import _normalize_async_url

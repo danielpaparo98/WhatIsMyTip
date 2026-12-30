@@ -202,17 +202,42 @@ class BaseJob(ABC):
         # #444) must not lose the whole tick: retry with a short delay,
         # each attempt on a FRESH session.  A permanently-held lock (None)
         # is a skip, not an error, and is never retried.
-        for attempt in range(1, self.lock_acquire_attempts + 1):
+        #
+        # ``max(1, ...)`` clamps a misconfigured ``lock_acquire_attempts <= 0``
+        # to a single attempt — an empty range would silently skip every run
+        # forever as ``lock_held`` (review F4/F5).
+        attempts = max(1, self.lock_acquire_attempts)
+        for attempt in range(1, attempts + 1):
             try:
                 execution_pk = await self._acquire_lock_and_start_execution(lock_owner)
                 break
             except Exception as exc:  # noqa: BLE001
-                if attempt >= self.lock_acquire_attempts:
+                # A failure AFTER the lock INSERT committed (e.g. the
+                # execution-row commit hit a disconnect) leaves THIS run's
+                # own lock in place.  Without releasing it, the next
+                # attempt can never re-acquire (expires_at is still in the
+                # future) and would silently "skip: lock_held" against
+                # ourselves.  Best-effort release of our own lock first —
+                # safe because lock_owner is unique per run (JOBS-H3), so
+                # release can never touch another instance's lock; a
+                # commit that never happened simply finds no row.
+                try:
+                    async with self._session_factory() as session:
+                        await JobLockCRUD(session).release_lock(
+                            job_name=self.name, locked_by=lock_owner
+                        )
+                except Exception:  # noqa: BLE001
+                    logger.debug(
+                        "job %s own-lock release after failed attempt failed",
+                        self.name,
+                        exc_info=True,
+                    )
+                if attempt >= attempts:
                     logger.exception(
                         "job %s failed to acquire lock or create execution "
                         "after %d attempts: %r",
                         self.name,
-                        self.lock_acquire_attempts,
+                        attempts,
                         exc,
                         extra={"job_name": self.name, "execution_id": execution_id},
                     )
@@ -224,7 +249,7 @@ class BaseJob(ABC):
                     "job %s lock-acquisition attempt %d/%d failed, retrying: %r",
                     self.name,
                     attempt,
-                    self.lock_acquire_attempts,
+                    attempts,
                     exc,
                     extra={"job_name": self.name, "execution_id": execution_id},
                 )

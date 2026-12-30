@@ -134,7 +134,7 @@ class TestAcquireLockSurvivesCleanupDisconnect:
         ):
             await crud.acquire_lock(job_name="t", locked_by="i", expires_seconds=60)
 
-        session.rollback.assert_awaited_once(), (
+        assert session.rollback.await_count == 1, (
             "cleanup failure must roll the session back before the "
             "lock INSERT, otherwise the INSERT raises PendingRollbackError"
         )
