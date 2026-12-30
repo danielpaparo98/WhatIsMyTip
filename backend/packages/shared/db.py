@@ -114,6 +114,19 @@ def _normalize_async_url(url: str) -> tuple[str, dict]:
         logger.warning("DATABASE_URL is missing the +asyncpg driver suffix")
         return url, connect_args
 
+    # Bound asyncpg connect and statement durations (GlitchTip #444).
+    # Without them a network black hole between the app and the managed
+    # Postgres hangs a connection attempt or a query for minutes (2-minute
+    # TCP stalls were observed), tying up pool connections until QueuePool
+    # overflow exhausts.  asyncpg 0.31 parameter names: ``timeout`` is the
+    # connection-establishment timeout (default 60 s), ``command_timeout``
+    # the per-statement timeout (default None = unbounded).  The
+    # application_name makes our connections identifiable in
+    # pg_stat_activity / managed-DB connection dashboards.
+    connect_args["timeout"] = settings.db_connect_timeout
+    connect_args["command_timeout"] = settings.db_command_timeout
+    connect_args["server_settings"] = {"application_name": "whatismytip-backend"}
+
     # Detect if SSL is requested
     needs_ssl = "sslmode=require" in url or "ssl=require" in url
 

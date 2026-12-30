@@ -650,3 +650,115 @@ class TestBaseJobExecuteDurationTiming:
             f"duration_seconds={duration_seconds}; expected at least "
             "1s (the run body)."
         )
+
+
+# ---------------------------------------------------------------------------
+# Lock-acquisition retry (GlitchTip issue #444)
+# ---------------------------------------------------------------------------
+
+
+class TestBaseJobLockAcquisitionRetry:
+    """A transient DB failure during the lock-acquisition phase must be
+    retried with a fresh session instead of losing the whole job tick.
+
+    Production evidence (GlitchTip #444): a mid-operation disconnect on
+    the managed Postgres failed ``acquire_lock`` once; every 15-minute
+    tick of ``match-completion`` / ``daily-sync`` then failed wholesale
+    for hours.  The lock phase is tiny and idempotent-safe, so a short
+    retry (each attempt with a FRESH session) self-heals transient
+    disconnects without masking permanent errors."""
+
+    @pytest.mark.asyncio
+    async def test_transient_lock_failure_is_retried_and_recovers(self, monkeypatch):
+        """Attempt 1 raises a disconnect; attempt 2 acquires the lock —
+        the job must still run to completion."""
+        from sqlalchemy.exc import OperationalError
+
+        session = AsyncMock()
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+        exec_crud, lock_crud = _patch_crud_on_session_module(
+            monkeypatch, lock_acquired=True
+        )
+        mock_lock = MagicMock()
+        disconnect = OperationalError(
+            "connection was closed in the middle of operation",
+            {},
+            Exception("ConnectionDoesNotExistError"),
+        )
+        lock_crud.acquire_lock = AsyncMock(side_effect=[disconnect, mock_lock])
+
+        alerting = MagicMock()
+        alerting.send_failure_alert = AsyncMock()
+
+        job = _StubJob(_make_session_factory(session), alerting=alerting)
+        job.lock_retry_delay = 0.0  # no real sleeping in tests
+        result = await job.execute()
+
+        assert result == {"ok": True}
+        assert lock_crud.acquire_lock.await_count == 2, (
+            "the transient disconnect must be retried on a fresh session"
+        )
+        # The job body still ran and the execution row was finalised.
+        assert job.run_calls == 1
+        exec_crud.create_execution.assert_awaited_once()
+        update_call = exec_crud.update_execution.call_args
+        assert update_call.kwargs["status"] == "completed"
+
+    @pytest.mark.asyncio
+    async def test_lock_failure_exhausts_attempts_then_raises(self, monkeypatch):
+        """When every attempt fails, execute must re-raise (the scheduler
+        alerts) — retries must not mask permanent failures — and ``run``
+        must never be reached."""
+        from sqlalchemy.exc import OperationalError
+
+        session = AsyncMock()
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+        exec_crud, lock_crud = _patch_crud_on_session_module(
+            monkeypatch, lock_acquired=True
+        )
+        disconnect = OperationalError(
+            "connection was closed in the middle of operation",
+            {},
+            Exception("ConnectionDoesNotExistError"),
+        )
+        lock_crud.acquire_lock = AsyncMock(side_effect=disconnect)
+
+        alerting = MagicMock()
+        alerting.send_failure_alert = AsyncMock()
+
+        job = _StubJob(_make_session_factory(session), alerting=alerting)
+        job.lock_acquire_attempts = 3
+        job.lock_retry_delay = 0.0
+        with pytest.raises(OperationalError):
+            await job.execute()
+
+        assert lock_crud.acquire_lock.await_count == 3, (
+            "all configured attempts must be consumed before giving up"
+        )
+        assert job.run_calls == 0
+        exec_crud.create_execution.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_lock_held_is_not_retried(self, monkeypatch):
+        """A legitimately-held lock (acquire_lock returns None) is a skip,
+        not an error — it must never trigger a retry."""
+        session = AsyncMock()
+        session.commit = AsyncMock()
+        session.refresh = AsyncMock()
+        exec_crud, lock_crud = _patch_crud_on_session_module(
+            monkeypatch, lock_acquired=False
+        )
+        lock_crud.acquire_lock = AsyncMock(return_value=None)
+
+        alerting = MagicMock()
+        alerting.send_failure_alert = AsyncMock()
+
+        job = _StubJob(_make_session_factory(session), alerting=alerting)
+        job.lock_retry_delay = 0.0
+        result = await job.execute()
+
+        assert result == {"skipped": True, "reason": "lock_held"}
+        assert lock_crud.acquire_lock.await_count == 1
+        assert job.run_calls == 0

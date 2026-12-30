@@ -7,7 +7,10 @@ from sqlalchemy import and_, delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
+from ..logger import get_logger
 from ..models import JobExecution, JobLock
+
+logger = get_logger(__name__)
 
 
 class JobExecutionCRUD:
@@ -271,9 +274,23 @@ class JobLockCRUD:
         try:
             await self.cleanup_expired_locks(min_age_seconds=24 * 3600)
         except Exception:
-            # The cleanup is best-effort; log via the application
-            # logger if available but never block the acquire path.
-            pass
+            # The cleanup is best-effort and must never block the acquire
+            # path.  BUT the failure (typically a mid-operation disconnect,
+            # GlitchTip #444) leaves the session holding an invalid
+            # transaction — without an explicit rollback the very next
+            # statement raises PendingRollbackError and fails the whole
+            # acquire until the incident clears.  Roll the session back to
+            # a clean state so the INSERT below can proceed.
+            try:
+                await self.db.rollback()
+            except Exception:  # noqa: BLE001
+                # Rollback itself failing means the session is beyond
+                # repair; the INSERT will surface the real error to the
+                # caller.  Log so the poisoning is visible in diagnostics.
+                logger.debug(
+                    "job-lock cleanup rollback failed; session not recoverable",
+                    exc_info=True,
+                )
 
         now = datetime.now(timezone.utc)
         expires_at = now + timedelta(seconds=expires_seconds)
